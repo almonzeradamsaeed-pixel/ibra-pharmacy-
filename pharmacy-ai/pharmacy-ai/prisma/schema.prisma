@@ -1,0 +1,1016 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ai_logs {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agent_name        String    @db.VarChar(50)
+  task_type         String?   @db.VarChar(100)
+  input_summary     String?
+  output_data       Json?
+  status            String?   @default("pending") @db.VarChar(30)
+  error_message     String?
+  execution_time_ms Int?
+  created_at        DateTime? @default(now()) @db.Timestamptz(6)
+
+  @@index([agent_name, created_at(sort: Desc)], map: "idx_ai_logs_agent")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model approvals {
+  id                                  String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requested_by                        String?            @db.Uuid
+  approved_by                         String?            @db.Uuid
+  entity_type                         String             @db.VarChar(100)
+  entity_id                           String             @db.Uuid
+  action                              String             @db.VarChar(100)
+  status                              String?            @default("pending") @db.VarChar(20)
+  request_data                        Json?
+  decision_data                       Json?
+  requested_at                        DateTime?          @default(now()) @db.Timestamptz(6)
+  expires_at                          DateTime?          @default(dbgenerated("(now() + '48:00:00'::interval)")) @db.Timestamptz(6)
+  decided_at                          DateTime?          @db.Timestamptz(6)
+  request_key                         String?            @unique(where: raw("(request_key IS NOT NULL)")) @db.VarChar(120)
+  priority                            String             @default("routine") @db.VarChar(30)
+  response_due_at                     DateTime?          @default(dbgenerated("(now() + '48:00:00'::interval)")) @db.Timestamptz(6)
+  escalated_at                        DateTime?          @db.Timestamptz(6)
+  users_approvals_approved_byTousers  users?             @relation("approvals_approved_byTousers", fields: [approved_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_approvals_requested_byTousers users?             @relation("approvals_requested_byTousers", fields: [requested_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decisionRequests                    decision_requests?
+  execution_permit                    execution_permits?
+
+  @@index([status, expires_at], map: "idx_approvals_status")
+  @@index([status, response_due_at, escalated_at], map: "idx_approvals_escalation")
+}
+
+model audit_log {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String?   @db.Uuid
+  action     String    @db.VarChar(100)
+  table_name String?   @db.VarChar(100)
+  record_id  String?   @db.Uuid
+  old_data   Json?
+  new_data   Json?
+  ip_address String?   @db.VarChar(50)
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+  users      users?    @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@index([action], map: "idx_audit_action")
+  @@index([created_at(sort: Desc)], map: "idx_audit_created")
+  @@index([user_id], map: "idx_audit_user")
+}
+
+model branches {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String          @db.VarChar(150)
+  address       String?
+  phone         String?         @db.VarChar(30)
+  is_active     Boolean?        @default(true)
+  created_at    DateTime?       @default(now()) @db.Timestamptz(6)
+  user_branches user_branches[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model inventory {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  medicine_id      String             @db.Uuid
+  batch_number     String?            @db.VarChar(100)
+  quantity         Int                @default(0)
+  selling_price    Decimal            @default(0) @db.Decimal(10, 2)
+  cost_price       Decimal?           @default(0) @db.Decimal(10, 2)
+  expiry_date      DateTime?          @db.Date
+  location         String?            @db.VarChar(100)
+  last_updated     DateTime?          @default(now()) @db.Timestamptz(6)
+  medicines        medicines          @relation(fields: [medicine_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  sale_items       sale_items[]
+  stock_counts     stock_counts[]
+  supplier_returns supplier_returns[]
+
+  @@unique([medicine_id, batch_number, expiry_date])
+  @@index([expiry_date], map: "idx_inventory_expiry")
+  @@index([medicine_id, expiry_date, quantity], map: "idx_inventory_fefo")
+  @@index([medicine_id], map: "idx_inventory_medicine")
+}
+
+model reorder_settings {
+  medicine_id    String    @id @db.Uuid
+  reorder_level  Int       @default(0)
+  target_stock   Int       @default(0)
+  lead_time_days Int       @default(7)
+  updated_by     String?   @db.Uuid
+  updated_at     DateTime  @default(now()) @db.Timestamptz(6)
+  medicines      medicines @relation(fields: [medicine_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "reorder_settings_medicine_fkey")
+
+  @@index([reorder_level], map: "idx_reorder_level")
+}
+
+model shortage_requests {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  medicine_id   String    @db.Uuid
+  medicine_name String    @db.VarChar(200)
+  requested_qty Int       @default(1)
+  reported_by   String    @db.Uuid
+  branch_id     String?   @db.Uuid
+  status        String    @default("open") @db.VarChar(20)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  resolved_at   DateTime? @db.Timestamptz(6)
+  medicines     medicines @relation(fields: [medicine_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "shortage_requests_medicine_fkey")
+  users         users     @relation(fields: [reported_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([status, created_at(sort: Desc)], map: "idx_shortage_status")
+  @@index([medicine_id, created_at(sort: Desc)], map: "idx_shortage_medicine")
+}
+
+model stock_counts {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  medicine_id      String     @db.Uuid
+  inventory_id     String?    @db.Uuid
+  branch_id        String?    @db.Uuid
+  system_quantity  Int        @default(0)
+  counted_quantity Int        @default(0)
+  variance         Int        @default(0)
+  reason           String?
+  counted_by       String     @db.Uuid
+  approval_id      String?    @db.Uuid
+  status           String     @default("pending") @db.VarChar(20)
+  counted_at       DateTime   @default(now()) @db.Timestamptz(6)
+  users            users      @relation(fields: [counted_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  inventory        inventory? @relation(fields: [inventory_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "stock_counts_inventory_fkey")
+  medicines        medicines  @relation(fields: [medicine_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "stock_counts_medicine_fkey")
+
+  @@index([status, counted_at(sort: Desc)], map: "idx_stock_counts_status")
+  @@index([medicine_id, counted_at(sort: Desc)], map: "idx_stock_counts_medicine")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model medicine_price_history {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  medicine_id      String    @db.Uuid
+  supplier_id      String    @db.Uuid
+  unit_price       Decimal   @db.Decimal(14, 2)
+  currency         String?   @default("SDG") @db.VarChar(10)
+  package_unit     String?   @db.VarChar(100)
+  package_quantity Decimal?  @db.Decimal(12, 3)
+  effective_date   DateTime  @default(dbgenerated("CURRENT_DATE")) @db.Date
+  recorded_at      DateTime? @default(now()) @db.Timestamptz(6)
+  medicines        medicines @relation(fields: [medicine_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  suppliers        suppliers @relation(fields: [supplier_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([medicine_id, effective_date(sort: Desc)], map: "idx_price_history_medicine")
+}
+
+model medicines {
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name_ar                String                   @db.VarChar(200)
+  name_en                String?                  @db.VarChar(200)
+  active_ingredient      String?                  @db.VarChar(200)
+  barcode                String?                  @unique @db.VarChar(100)
+  category               String?                  @db.VarChar(100)
+  form                   String?                  @db.VarChar(50)
+  strength               String?                  @db.VarChar(50)
+  default_supplier_id    String?                  @db.Uuid
+  notes                  String?
+  is_active              Boolean?                 @default(true)
+  created_at             DateTime?                @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime?                @default(now()) @db.Timestamptz(6)
+  profit_margin          Decimal?                 @default(0) @db.Decimal(5, 2)
+  manual_price_allowed   Boolean                  @default(false)
+  reorder_level          Int                      @default(0)
+  inventory              inventory[]
+  medicine_price_history medicine_price_history[]
+  suppliers              suppliers?               @relation(fields: [default_supplier_id], references: [id], onUpdate: NoAction)
+  purchase_order_items   purchase_order_items[]
+  purchases              purchases[]
+  reorder_settings       reorder_settings?
+  sale_items             sale_items[]
+  shortage_requests      shortage_requests[]
+  stock_counts           stock_counts[]
+  supplier_quotes        supplier_quotes[]
+  supplier_returns       supplier_returns[]
+
+  @@index([active_ingredient], map: "idx_medicines_active_ingredient")
+  @@index([barcode], map: "idx_medicines_barcode")
+  @@index([name_ar], map: "idx_medicines_name_ar")
+}
+
+model permissions {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code             String             @unique @db.VarChar(100)
+  description      String?
+  role_permissions role_permissions[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model purchase_order_items {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  purchase_order_id String          @db.Uuid
+  medicine_id       String          @db.Uuid
+  quantity          Int
+  unit_cost         Decimal         @db.Decimal(10, 2)
+  line_total        Decimal?        @default(dbgenerated("((quantity)::numeric * unit_cost)")) @db.Decimal(12, 2)
+  medicines         medicines       @relation(fields: [medicine_id], references: [id], onUpdate: NoAction)
+  purchase_orders   purchase_orders @relation(fields: [purchase_order_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model purchase_orders {
+  id                                       String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  order_number                             String                 @unique @db.VarChar(50)
+  supplier_id                              String                 @db.Uuid
+  status                                   String                 @default("pending") @db.VarChar(20)
+  order_date                               DateTime               @default(dbgenerated("CURRENT_DATE")) @db.Date
+  expected_date                            DateTime?              @db.Date
+  total_amount                             Decimal?               @default(0) @db.Decimal(12, 2)
+  notes                                    String?
+  created_by                               String?                @db.Uuid
+  approved_by                              String?                @db.Uuid
+  created_at                               DateTime?              @default(now()) @db.Timestamptz(6)
+  updated_at                               DateTime?              @default(now()) @db.Timestamptz(6)
+  branch_id                                String?                @db.Uuid
+  receipt_confirmed                        Boolean                @default(false)
+  receipt_confirmed_by                     String?                @db.Uuid
+  receipt_confirmed_at                     DateTime?              @db.Timestamptz(6)
+  purchase_order_items                     purchase_order_items[]
+  users_purchase_orders_approved_byTousers users?                 @relation("purchase_orders_approved_byTousers", fields: [approved_by], references: [id], onUpdate: NoAction)
+  users_purchase_orders_created_byTousers  users?                 @relation("purchase_orders_created_byTousers", fields: [created_by], references: [id], onUpdate: NoAction)
+  suppliers                                suppliers              @relation(fields: [supplier_id], references: [id], onUpdate: NoAction)
+
+  @@index([status], map: "idx_po_status")
+  @@index([supplier_id], map: "idx_po_supplier")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model purchases {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  medicine_id      String             @db.Uuid
+  supplier_id      String             @db.Uuid
+  purchase_date    DateTime           @default(dbgenerated("CURRENT_DATE")) @db.Date
+  invoice_number   String?            @db.VarChar(100)
+  quantity         Int
+  unit_price       Decimal            @db.Decimal(10, 2)
+  total_price      Decimal?           @default(dbgenerated("((quantity)::numeric * unit_price)")) @db.Decimal(12, 2)
+  batch_number     String?            @db.VarChar(100)
+  expiry_date      DateTime?          @db.Date
+  created_by       String?            @db.Uuid
+  created_at       DateTime?          @default(now()) @db.Timestamptz(6)
+  users            users?             @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  medicines        medicines          @relation(fields: [medicine_id], references: [id], onUpdate: NoAction)
+  suppliers        suppliers          @relation(fields: [supplier_id], references: [id], onUpdate: NoAction)
+  supplier_returns supplier_returns[]
+
+  @@index([purchase_date], map: "idx_purchases_date")
+  @@index([medicine_id], map: "idx_purchases_medicine")
+  @@index([supplier_id], map: "idx_purchases_supplier")
+}
+
+model role_permissions {
+  role_id       String      @db.Uuid
+  permission_id String      @db.Uuid
+  permissions   permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  roles         roles       @relation(fields: [role_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([role_id, permission_id])
+}
+
+model roles {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name             String             @unique @db.VarChar(50)
+  description      String?
+  created_at       DateTime?          @default(now()) @db.Timestamptz(6)
+  role_permissions role_permissions[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model supplier_quotes {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  supplier_id      String    @db.Uuid
+  medicine_id      String    @db.Uuid
+  unit_price       Decimal   @db.Decimal(14, 2)
+  currency         String?   @default("SDG") @db.VarChar(10)
+  package_unit     String?   @db.VarChar(100)
+  package_quantity Decimal?  @db.Decimal(12, 3)
+  quoted_at        DateTime? @default(now()) @db.Timestamptz(6)
+  valid_until      DateTime? @db.Date
+  source_file      String?
+  notes            String?
+  created_at       DateTime? @default(now()) @db.Timestamptz(6)
+  medicines        medicines @relation(fields: [medicine_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  suppliers        suppliers @relation(fields: [supplier_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([medicine_id, supplier_id], map: "idx_supplier_quotes_medicine")
+}
+
+model suppliers {
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                   String                   @db.VarChar(150)
+  phone                  String?                  @db.VarChar(30)
+  email                  String?                  @db.VarChar(100)
+  address                String?
+  notes                  String?
+  is_active              Boolean?                 @default(true)
+  created_at             DateTime?                @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime?                @default(now()) @db.Timestamptz(6)
+  medicine_price_history medicine_price_history[]
+  medicines              medicines[]
+  purchase_orders        purchase_orders[]
+  purchases              purchases[]
+  supplier_quotes        supplier_quotes[]
+  supplier_returns       supplier_returns[]
+}
+
+model supplier_returns {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  supplier_id  String     @db.Uuid
+  medicine_id  String     @db.Uuid
+  inventory_id String?    @db.Uuid
+  purchase_id  String?    @db.Uuid
+  batch_number String?    @db.VarChar(100)
+  quantity     Int
+  reason       String
+  return_value Decimal    @db.Decimal(12, 2)
+  status       String     @default("pending") @db.VarChar(30)
+  requested_by String     @db.Uuid
+  approved_by  String?    @db.Uuid
+  approval_id  String?    @db.Uuid
+  requested_at DateTime   @default(now()) @db.Timestamptz(6)
+  decided_at   DateTime?  @db.Timestamptz(6)
+  inventory    inventory? @relation(fields: [inventory_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "supplier_returns_inventory_fkey")
+  medicines    medicines  @relation(fields: [medicine_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "supplier_returns_medicine_fkey")
+  purchases    purchases? @relation(fields: [purchase_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "supplier_returns_purchase_fkey")
+  users        users      @relation(fields: [requested_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supplier     suppliers  @relation(fields: [supplier_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "supplier_returns_supplier_fkey")
+
+  @@index([supplier_id, status], map: "idx_supplier_returns_supplier")
+  @@index([medicine_id, status], map: "idx_supplier_returns_medicine")
+  @@index([status, requested_at(sort: Desc)], map: "idx_supplier_returns_status")
+}
+
+model sync_log {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  table_name String    @db.VarChar(100)
+  record_id  String    @db.Uuid
+  operation  String    @db.VarChar(20)
+  direction  String    @db.VarChar(20)
+  synced_at  DateTime? @default(now()) @db.Timestamptz(6)
+  status     String?   @default("success") @db.VarChar(20)
+  payload    Json?
+
+  @@index([status], map: "idx_sync_status")
+  @@index([table_name, record_id], map: "idx_sync_table")
+}
+
+model user_branches {
+  user_id    String   @db.Uuid
+  branch_id  String   @db.Uuid
+  is_primary Boolean? @default(false)
+  branches   branches @relation(fields: [branch_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, branch_id])
+  @@index([branch_id], map: "idx_user_branches_branch")
+}
+
+model users {
+  id                                                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  username                                           String              @unique @db.VarChar(50)
+  full_name                                          String              @db.VarChar(100)
+  password_hash                                      String
+  role                                               String              @default("cashier") @db.VarChar(20)
+  is_active                                          Boolean?            @default(true)
+  last_login                                         DateTime?           @db.Timestamptz(6)
+  created_at                                         DateTime?           @default(now()) @db.Timestamptz(6)
+  updated_at                                         DateTime?           @default(now()) @db.Timestamptz(6)
+  mfa_secret                                         String?
+  mfa_pending_secret                                 String?
+  mfa_enabled                                        Boolean             @default(false)
+  approvals_approvals_approved_byTousers             approvals[]         @relation("approvals_approved_byTousers")
+  approvals_approvals_requested_byTousers            approvals[]         @relation("approvals_requested_byTousers")
+  audit_log                                          audit_log[]
+  expenses                                           expenses[]          @relation("expenses_recorder")
+  fund_transfers                                     fund_transfers[]
+  purchase_orders_purchase_orders_approved_byTousers purchase_orders[]   @relation("purchase_orders_approved_byTousers")
+  purchase_orders_purchase_orders_created_byTousers  purchase_orders[]   @relation("purchase_orders_created_byTousers")
+  purchases                                          purchases[]
+  sale_payments                                      sale_payments[]
+  sales                                              sales[]             @relation("sales_cashier")
+  shortage_requests                                  shortage_requests[]
+  staff_points_awarded                               staff_points[]      @relation("staff_points_awarded")
+  staff_points_received                              staff_points[]      @relation("staff_points_received")
+  stock_counts                                       stock_counts[]
+  supplier_returns                                   supplier_returns[]
+  user_branches                                      user_branches[]
+}
+
+model ai_conversations {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  room_key    String        @unique @db.VarChar(80)
+  title       String        @db.VarChar(200)
+  topic_scope String        @default("system") @db.VarChar(50)
+  created_by  String?       @db.Uuid
+  created_at  DateTime?     @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime?     @default(now()) @db.Timestamptz(6)
+  messages    ai_messages[]
+
+  @@index([updated_at(sort: Desc)], map: "idx_ai_conversations_updated")
+}
+
+model ai_messages {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversation_id String           @db.Uuid
+  author_type     String           @db.VarChar(20)
+  user_id         String?          @db.Uuid
+  message_type    String?          @default("discussion") @db.VarChar(30)
+  content         String
+  metadata        Json?
+  created_at      DateTime?        @default(now()) @db.Timestamptz(6)
+  conversation    ai_conversations @relation(fields: [conversation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([conversation_id, created_at], map: "idx_ai_messages_conversation")
+}
+
+model intake_records {
+  id          String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  channel     String               @db.VarChar(20)
+  external_id String?              @db.VarChar(150)
+  content     String
+  status      String               @default("pending") @db.VarChar(30)
+  parsed_data Json?
+  created_by  String?              @db.Uuid
+  reviewed_by String?              @db.Uuid
+  received_at DateTime?            @default(now()) @db.Timestamptz(6)
+  reviewed_at DateTime?            @db.Timestamptz(6)
+  attachments intake_attachments[]
+
+  @@unique([channel, external_id], map: "uq_intake_channel_external")
+  @@index([status, received_at(sort: Desc)], map: "idx_intake_status_received")
+}
+
+model intake_attachments {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  intake_id    String         @db.Uuid
+  file_name    String         @db.VarChar(255)
+  content_type String         @db.VarChar(100)
+  file_size    Int
+  file_data    Bytes
+  created_at   DateTime?      @default(now()) @db.Timestamptz(6)
+  intake       intake_records @relation(fields: [intake_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([intake_id], map: "idx_intake_attachments_record")
+}
+
+model research_topics {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title         String          @db.VarChar(250)
+  query         String          @db.VarChar(500)
+  cadence_hours Int             @default(6)
+  is_active     Boolean         @default(true)
+  next_run_at   DateTime?       @db.Timestamptz(6)
+  last_run_at   DateTime?       @db.Timestamptz(6)
+  created_by    String?         @db.Uuid
+  created_at    DateTime?       @default(now()) @db.Timestamptz(6)
+  runs          research_runs[]
+
+  @@index([is_active, next_run_at], map: "idx_research_topics_due")
+}
+
+model research_runs {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  topic_id      String          @db.Uuid
+  status        String          @default("pending") @db.VarChar(20)
+  summary       String?
+  sources       Json?
+  error_message String?
+  created_at    DateTime?       @default(now()) @db.Timestamptz(6)
+  completed_at  DateTime?       @db.Timestamptz(6)
+  topic         research_topics @relation(fields: [topic_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([topic_id, created_at(sort: Desc)], map: "idx_research_runs_topic")
+  @@index([status, created_at(sort: Desc)], map: "idx_research_runs_status")
+}
+
+model sales {
+  id                   String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  receipt_number       String          @unique @db.VarChar(40)
+  sold_at              DateTime        @default(now()) @db.Timestamptz(6)
+  cashier_id           String          @db.Uuid
+  subtotal             Decimal         @db.Decimal(12, 2)
+  discount             Decimal         @default(0) @db.Decimal(12, 2)
+  total                Decimal         @db.Decimal(12, 2)
+  payment_method       String          @default("cash") @db.VarChar(20)
+  status               String          @default("completed") @db.VarChar(20)
+  branch_id            String?         @db.Uuid
+  shift_id             String?         @db.Uuid
+  payment_split        Boolean         @default(false)
+  request_key          String?         @unique(where: raw("(request_key IS NOT NULL)")) @db.VarChar(120)
+  discount_reason      String?         @db.VarChar(500)
+  discount_approval_id String?         @db.Uuid
+  sale_items           sale_items[]
+  sale_payments        sale_payments[]
+  users                users           @relation("sales_cashier", fields: [cashier_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([sold_at(sort: Desc)], map: "idx_sales_sold_at")
+}
+
+model sale_items {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sale_id      String    @db.Uuid
+  medicine_id  String    @db.Uuid
+  inventory_id String    @db.Uuid
+  quantity     Int
+  unit_price   Decimal   @db.Decimal(12, 2)
+  unit_cost    Decimal   @default(0) @db.Decimal(12, 2)
+  line_total   Decimal   @db.Decimal(12, 2)
+  inventory    inventory @relation(fields: [inventory_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  medicines    medicines @relation(fields: [medicine_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sales        sales     @relation(fields: [sale_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([sale_id], map: "idx_sale_items_sale")
+  @@index([medicine_id], map: "idx_sale_items_medicine")
+}
+
+model expenses {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  category       String   @db.VarChar(100)
+  description    String?  @db.VarChar(500)
+  amount         Decimal  @db.Decimal(12, 2)
+  spent_at       DateTime @default(dbgenerated("CURRENT_DATE")) @db.Date
+  created_by     String   @db.Uuid
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  expense_type   String   @default("emergency") @db.VarChar(20)
+  payment_method String   @default("cash") @db.VarChar(20)
+  branch_id      String?  @db.Uuid
+  shift_id       String?  @db.Uuid
+  approval_id    String?  @db.Uuid
+  status         String   @default("pending") @db.VarChar(20)
+  request_key    String?  @unique(where: raw("(request_key IS NOT NULL)")) @db.VarChar(120)
+  users          users    @relation("expenses_recorder", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([spent_at(sort: Desc)], map: "idx_expenses_spent_at")
+}
+
+model staff_points {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id         String   @db.Uuid
+  awarded_by      String   @db.Uuid
+  points          Int
+  reason          String   @db.VarChar(300)
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  awarded_by_user users    @relation("staff_points_awarded", fields: [awarded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users           users    @relation("staff_points_received", fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([user_id, created_at(sort: Desc)], map: "idx_staff_points_user_date")
+}
+
+model staff_evaluations {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id            String               @db.Uuid
+  manager_id         String               @db.Uuid
+  period_start       DateTime             @db.Date
+  period_end         DateTime             @db.Date
+  accuracy_score     Decimal              @default(0) @db.Decimal(5, 2)
+  discipline_score   Decimal              @default(0) @db.Decimal(5, 2)
+  inventory_score    Decimal              @default(0) @db.Decimal(5, 2)
+  sales_score        Decimal              @default(0) @db.Decimal(5, 2)
+  manager_bonus      Decimal              @default(0) @db.Decimal(5, 2)
+  total_score        Decimal              @default(0) @db.Decimal(5, 2)
+  serious_error      Boolean              @default(false)
+  status             String               @default("draft") @db.VarChar(20)
+  notes              String?
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  evaluation_appeals evaluation_appeals[]
+  evaluation_events  evaluation_events[]
+
+  @@unique([user_id, period_start, period_end], map: "uq_staff_evaluation_period")
+  @@index([period_start, period_end], map: "idx_staff_evaluation_period")
+}
+
+model evaluation_events {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  evaluation_id     String            @db.Uuid
+  event_type        String            @db.VarChar(30)
+  points            Decimal           @db.Decimal(5, 2)
+  reason            String
+  created_by        String            @db.Uuid
+  created_at        DateTime          @default(now()) @db.Timestamptz(6)
+  staff_evaluations staff_evaluations @relation(fields: [evaluation_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "evaluation_events_evaluation_fkey")
+
+  @@index([evaluation_id, created_at], map: "idx_evaluation_events_evaluation")
+}
+
+model evaluation_appeals {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  evaluation_id     String            @db.Uuid
+  employee_id       String            @db.Uuid
+  reason            String
+  status            String            @default("pending") @db.VarChar(20)
+  manager_decision  String?
+  decided_at        DateTime?         @db.Timestamptz(6)
+  expires_at        DateTime          @db.Timestamptz(6)
+  created_at        DateTime          @default(now()) @db.Timestamptz(6)
+  staff_evaluations staff_evaluations @relation(fields: [evaluation_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "evaluation_appeals_evaluation_fkey")
+
+  @@index([evaluation_id, status], map: "idx_evaluation_appeals")
+}
+
+model medicine_suggestions {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  medicine_name     String    @db.VarChar(200)
+  active_ingredient String?   @db.VarChar(200)
+  suggested_by      String    @db.Uuid
+  status            String    @default("pending") @db.VarChar(20)
+  target_profit     Decimal?  @db.Decimal(12, 2)
+  evaluation_days   Int       @default(60)
+  evaluation_end    DateTime? @db.Date
+  approved_by       String?   @db.Uuid
+  approval_id       String?   @db.Uuid
+  result_profit     Decimal?  @db.Decimal(12, 2)
+  bonus_awarded     Boolean   @default(false)
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([status, created_at(sort: Desc)], map: "idx_medicine_suggestions_status")
+}
+
+model outside_shift_sales {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sale_id                String    @unique(map: "uq_outside_shift_sale") @db.Uuid
+  seller_id              String    @db.Uuid
+  confirmer_id           String?   @db.Uuid
+  branch_id              String?   @db.Uuid
+  shift_id               String?   @db.Uuid
+  status                 String    @default("pending") @db.VarChar(20)
+  wholesale              Boolean   @default(false)
+  wholesale_profit_share Decimal   @default(0) @db.Decimal(12, 2)
+  confirmed_at           DateTime? @db.Timestamptz(6)
+  created_at             DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([status, created_at(sort: Desc)], map: "idx_outside_shift_status")
+}
+
+model patient_reminder_consent {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patient_key      String    @db.VarChar(100)
+  channel          String    @db.VarChar(20)
+  contact_ref      String    @db.VarChar(200)
+  consented        Boolean   @default(false)
+  consented_at     DateTime? @db.Timestamptz(6)
+  revoked_at       DateTime? @db.Timestamptz(6)
+  next_reminder_at DateTime? @db.Timestamptz(6)
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([patient_key, channel], map: "uq_patient_consent_channel")
+  @@index([consented, next_reminder_at], map: "idx_patient_reminder_due")
+}
+
+model backup_records {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  backup_type    String    @db.VarChar(20)
+  status         String    @default("pending") @db.VarChar(20)
+  location       String?
+  checksum       String?   @db.VarChar(128)
+  restore_tested Boolean   @default(false)
+  restored_at    DateTime? @db.Timestamptz(6)
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([status, created_at(sort: Desc)], map: "idx_backup_records_status")
+}
+
+model council_sessions {
+  id                  String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  question            String
+  session_context     Json?
+  session_constraints Json?
+  candidate_actions   Json?
+  activated_agents    Json
+  status              String             @default("debating") @db.VarChar(30)
+  created_by          String?            @db.Uuid
+  created_at          DateTime?          @default(now()) @db.Timestamptz(6)
+  decision            council_decisions?
+  messages            council_messages[]
+  votes               council_votes[]
+
+  @@index([status, created_at(sort: Desc)], map: "idx_council_sessions_status")
+}
+
+model council_messages {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id     String           @db.Uuid
+  round          Int
+  agent_id       String           @db.VarChar(100)
+  goal           String?
+  analysis       String
+  evidence       Json?
+  confidence     Decimal?         @db.Decimal(4, 3)
+  objections     Json?
+  recommendation String?          @db.VarChar(100)
+  created_at     DateTime?        @default(now()) @db.Timestamptz(6)
+  session        council_sessions @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([session_id, round, created_at], map: "idx_council_messages_session")
+}
+
+model council_votes {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id         String           @db.Uuid
+  round              Int
+  agent_id           String           @db.VarChar(100)
+  vote               String           @db.VarChar(100)
+  reason             String
+  risk_warning       String?
+  evidence           Json?
+  confidence         Decimal?         @db.Decimal(4, 3)
+  residual_objection String?
+  evidence_status    String           @default("pending_verification") @db.VarChar(30)
+  weight             Decimal          @default(1) @db.Decimal(5, 2)
+  created_at         DateTime?        @default(now()) @db.Timestamptz(6)
+  session            council_sessions @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([session_id, round, agent_id], map: "uq_council_vote_agent_round")
+  @@index([session_id, round], map: "idx_council_votes_session")
+}
+
+model council_decisions {
+  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id String           @unique @db.Uuid
+  packet     Json
+  status     String           @default("pending_human_approval") @db.VarChar(30)
+  created_at DateTime?        @default(now()) @db.Timestamptz(6)
+  session    council_sessions @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([status, created_at], map: "idx_council_decisions_status")
+}
+
+model execution_permits {
+  id           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  approval_id  String              @unique @db.Uuid
+  permit_id    String              @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  digest       String              @db.Char(64)
+  tool         String              @db.VarChar(100)
+  arguments    Json
+  scope        Json
+  subject      String              @db.Uuid
+  delegated_to String              @db.VarChar(100)
+  signature    String
+  single_use   Boolean             @default(true)
+  status       String              @default("issued") @db.VarChar(20)
+  issued_at    DateTime            @default(now()) @db.Timestamptz(6)
+  expires_at   DateTime            @db.Timestamptz(6)
+  consumed_at  DateTime?           @db.Timestamptz(6)
+  approval     approvals           @relation(fields: [approval_id], references: [id], onUpdate: NoAction)
+  receipt      execution_receipts?
+
+  @@index([status, expires_at], map: "idx_execution_permits_ready")
+}
+
+model execution_receipts {
+  id            String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  permit_id     String            @unique @db.Uuid
+  outcome       String            @db.VarChar(20)
+  result        Json?
+  executed_at   DateTime          @default(now()) @db.Timestamptz(6)
+  previous_hash String?           @db.Char(64)
+  current_hash  String            @unique @db.Char(64)
+  signature     String
+  anchored_at   DateTime?         @db.Timestamptz(6)
+  permit        execution_permits @relation(fields: [permit_id], references: [permit_id], onUpdate: NoAction)
+
+  @@index([executed_at], map: "idx_execution_receipts_time")
+}
+
+model decision_requests {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  request_key  String     @unique @db.VarChar(120)
+  request_data Json
+  verdict      String     @default("pending") @db.VarChar(30)
+  approval_id  String?    @unique @db.Uuid
+  created_at   DateTime?  @default(now()) @db.Timestamptz(6)
+  approval     approvals? @relation(fields: [approval_id], references: [id], onUpdate: NoAction)
+
+  @@index([verdict, created_at(sort: Desc)], map: "idx_decision_requests_verdict")
+}
+
+model security_events {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chain_id      String   @db.Uuid
+  invocation_id String   @db.Uuid
+  event_type    String   @db.VarChar(100)
+  actor_id      String?  @db.Uuid
+  payload       Json
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  previous_hash String?  @db.Char(64)
+  current_hash  String   @unique @db.Char(64)
+  signature     String
+
+  @@index([chain_id, created_at], map: "idx_security_events_chain")
+  @@index([event_type, created_at(sort: Desc)], map: "idx_security_events_type")
+}
+
+model shifts {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branch_id           String    @db.Uuid
+  responsible_user_id String    @db.Uuid
+  starts_at           DateTime  @db.Timestamptz(6)
+  ends_at             DateTime? @db.Timestamptz(6)
+  status              String    @default("open") @db.VarChar(20)
+  expected_cash       Decimal   @default(0) @db.Decimal(12, 2)
+  counted_cash        Decimal?  @db.Decimal(12, 2)
+  variance            Decimal?  @db.Decimal(12, 2)
+  notes               String?
+  created_by          String    @db.Uuid
+  created_at          DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime  @default(now()) @db.Timestamptz(6)
+  opening_cash        Decimal   @default(0) @db.Decimal(12, 2)
+  expense_limit       Decimal   @default(0) @db.Decimal(12, 2)
+
+  @@index([branch_id, status, starts_at(sort: Desc)], map: "idx_shifts_branch_status")
+  @@index([responsible_user_id, status], map: "idx_shifts_responsible")
+}
+
+model shift_handoffs {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shift_id          String    @db.Uuid
+  handing_user_id   String    @db.Uuid
+  receiving_user_id String    @db.Uuid
+  handed_at         DateTime  @default(now()) @db.Timestamptz(6)
+  accepted_at       DateTime? @db.Timestamptz(6)
+  status            String    @default("pending") @db.VarChar(20)
+  expected_cash     Decimal   @db.Decimal(12, 2)
+  counted_cash      Decimal?  @db.Decimal(12, 2)
+  variance          Decimal?  @db.Decimal(12, 2)
+  handoff_notes     String?
+  receiver_notes    String?
+
+  @@unique([shift_id, handing_user_id, receiving_user_id], map: "uq_shift_handoff_parties")
+  @@index([receiving_user_id, status], map: "idx_shift_handoff_receiver")
+  @@index([shift_id, status], map: "idx_shift_handoff_shift")
+}
+
+model payment_methods {
+  id                    String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                  String           @unique @db.VarChar(30)
+  name                  String           @db.VarChar(100)
+  operation_reference   Boolean          @default(false)
+  is_active             Boolean          @default(true)
+  sort_order            Int              @default(0)
+  created_at            DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime         @default(now()) @db.Timestamptz(6)
+  destination_transfers fund_transfers[] @relation("fund_transfer_destination")
+  source_transfers      fund_transfers[] @relation("fund_transfer_source")
+  sale_payments         sale_payments[]
+
+  @@index([is_active, sort_order], map: "idx_payment_methods_active")
+}
+
+model sale_payments {
+  id                  String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sale_id             String          @db.Uuid
+  payment_method_id   String          @db.Uuid
+  amount              Decimal         @db.Decimal(12, 2)
+  operation_reference String?         @db.VarChar(150)
+  recorded_by         String          @db.Uuid
+  created_at          DateTime        @default(now()) @db.Timestamptz(6)
+  payment_methods     payment_methods @relation(fields: [payment_method_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sale_payments_method_fkey")
+  users               users           @relation(fields: [recorded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sales               sales           @relation(fields: [sale_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "sale_payments_sale_fkey")
+
+  @@unique([payment_method_id, operation_reference], map: "uq_sale_payment_operation", where: raw("((operation_reference IS NOT NULL) AND (btrim((operation_reference)::text) <> ''::text))"))
+  @@index([sale_id], map: "idx_sale_payments_sale")
+  @@index([payment_method_id], map: "idx_sale_payments_method")
+}
+
+model fund_transfers {
+  id                    String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branch_id             String?         @db.Uuid
+  shift_id              String?         @db.Uuid
+  source_method_id      String          @db.Uuid
+  destination_method_id String          @db.Uuid
+  amount                Decimal         @db.Decimal(12, 2)
+  commission            Decimal         @default(0) @db.Decimal(12, 2)
+  operation_reference   String?         @db.VarChar(150)
+  executed_by           String          @db.Uuid
+  approval_id           String?         @db.Uuid
+  status                String          @default("approved") @db.VarChar(20)
+  transferred_at        DateTime        @default(now()) @db.Timestamptz(6)
+  created_at            DateTime        @default(now()) @db.Timestamptz(6)
+  request_key           String?         @unique(where: raw("(request_key IS NOT NULL)")) @db.VarChar(120)
+  destination_method    payment_methods @relation("fund_transfer_destination", fields: [destination_method_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fund_transfers_destination_fkey")
+  users                 users           @relation(fields: [executed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  source_method         payment_methods @relation("fund_transfer_source", fields: [source_method_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fund_transfers_source_fkey")
+
+  @@unique([destination_method_id, operation_reference], map: "uq_fund_transfer_operation", where: raw("((operation_reference IS NOT NULL) AND (btrim((operation_reference)::text) <> ''::text))"))
+  @@index([transferred_at(sort: Desc)], map: "idx_fund_transfers_time")
+  @@index([status], map: "idx_fund_transfers_status")
+  @@index([source_method_id, transferred_at(sort: Desc)], map: "idx_fund_transfers_source")
+}
+
+model manager_absences {
+  id            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id       String                  @db.Uuid
+  branch_id     String                  @db.Uuid
+  role_at_start String                  @db.VarChar(30)
+  starts_at     DateTime                @db.Timestamptz(6)
+  ends_at       DateTime?               @db.Timestamptz(6)
+  status        String                  @default("approved") @db.VarChar(20)
+  reason        String?
+  approved_by   String?                 @db.Uuid
+  created_at    DateTime                @default(now()) @db.Timestamptz(6)
+  delegations   temporary_delegations[]
+
+  @@index([branch_id, status, starts_at], map: "idx_manager_absences_active")
+  @@index([user_id, starts_at(sort: Desc)], map: "idx_manager_absences_user")
+}
+
+model temporary_delegations {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branch_id       String            @db.Uuid
+  absent_user_id  String            @db.Uuid
+  delegate_id     String            @db.Uuid
+  scope           Json
+  starts_at       DateTime          @db.Timestamptz(6)
+  ends_at         DateTime          @db.Timestamptz(6)
+  status          String            @default("active") @db.VarChar(20)
+  created_by      String            @db.Uuid
+  approved_by     String?           @db.Uuid
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  reviewed_at     DateTime?         @db.Timestamptz(6)
+  review_decision String?           @db.VarChar(30)
+  review_notes    String?
+  absence_id      String?           @db.Uuid
+  absence         manager_absences? @relation(fields: [absence_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([absence_id], map: "idx_delegations_absence")
+  @@index([branch_id, status, starts_at], map: "idx_delegations_active")
+  @@index([delegate_id, status, ends_at], map: "idx_delegations_delegate")
+}
+
+model temporary_actions {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  delegation_id   String    @db.Uuid
+  actor_id        String    @db.Uuid
+  entity_type     String    @db.VarChar(100)
+  entity_id       String    @db.Uuid
+  action          String    @db.VarChar(100)
+  old_data        Json?
+  new_data        Json
+  status          String    @default("pending_review") @db.VarChar(30)
+  reviewed_by     String?   @db.Uuid
+  reviewed_at     DateTime? @db.Timestamptz(6)
+  review_decision String?   @db.VarChar(30)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([delegation_id, status], map: "idx_temporary_actions_delegation")
+  @@index([entity_type, entity_id], map: "idx_temporary_actions_entity")
+}
+
+model receipt_corrections {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  purchase_order_id String    @db.Uuid
+  purchase_id       String?   @db.Uuid
+  inventory_id      String?   @db.Uuid
+  requested_by      String    @db.Uuid
+  approved_by       String?   @db.Uuid
+  executed_by       String?   @db.Uuid
+  approval_id       String?   @db.Uuid
+  reason            String
+  old_data          Json
+  new_data          Json
+  inventory_effect  Json?
+  status            String    @default("pending") @db.VarChar(20)
+  requested_at      DateTime  @default(now()) @db.Timestamptz(6)
+  decided_at        DateTime? @db.Timestamptz(6)
+  executed_at       DateTime? @db.Timestamptz(6)
+
+  @@index([purchase_order_id, status], map: "idx_receipt_corrections_order")
+  @@index([approval_id], map: "idx_receipt_corrections_approval")
+}
+
+model customer_returns {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sale_id           String    @db.Uuid
+  sale_item_id      String    @db.Uuid
+  medicine_id       String    @db.Uuid
+  branch_id         String?   @db.Uuid
+  requested_by      String    @db.Uuid
+  reviewed_by       String?   @db.Uuid
+  approved_by       String?   @db.Uuid
+  quantity          Int
+  reason            String
+  product_condition String    @default("unknown") @db.VarChar(30)
+  disposition       String?   @db.VarChar(30)
+  refund_amount     Decimal   @default(0) @db.Decimal(12, 2)
+  refund_method     String?   @db.VarChar(20)
+  refund_reference  String?   @db.VarChar(150)
+  status            String    @default("pending") @db.VarChar(30)
+  approval_id       String?   @db.Uuid
+  requested_at      DateTime  @default(now()) @db.Timestamptz(6)
+  decided_at        DateTime? @db.Timestamptz(6)
+  executed_at       DateTime? @db.Timestamptz(6)
+
+  @@index([sale_id, status], map: "idx_customer_returns_sale")
+  @@index([medicine_id, status], map: "idx_customer_returns_medicine")
+  @@index([approval_id], map: "idx_customer_returns_approval")
+}

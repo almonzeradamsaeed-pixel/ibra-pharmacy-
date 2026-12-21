@@ -1,0 +1,31 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+
+}
+
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  fullName  String
+  password  String
+  role      String   @default("cashier")
+  createdAt DateTime @default(now())
+}
+
+model Supplier {
+  id        String   @id @default(uuid())
+  name      String
+  phone     String?
+}
+
+model Medicine {
+  id        String   @id @default(uuid())
+  nameAr    String
+  nameEn    String?
+  barcode   String?  @unique
+  category  String?
+}

@@ -1,0 +1,8 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getCurrentUser, canApprove } from "@/lib/current-user";
+import { hasServiceToken } from "@/lib/service-auth";
+import { canonicalJson, verifyHashChainReceipt } from "@/lib/capabilities";
+export async function GET(request:Request,context:{params:Promise<{id:string}>}){
+ const user=await getCurrentUser();if(!hasServiceToken(request)&&(!user||!canApprove(user.role)))return NextResponse.json({error:"غير مصرح"},{status:401});const{id}=await context.params;const row=await prisma.security_events.findUnique({where:{id}});if(!row)return NextResponse.json({error:"الحدث غير موجود."},{status:404});const payload={id:row.id,chain_id:row.chain_id,invocation_id:row.invocation_id,event_type:row.event_type,actor_id:row.actor_id,payload:row.payload,created_at:row.created_at.toISOString()};const verified=verifyHashChainReceipt(payload,row.previous_hash,row.current_hash,row.signature);const priorExists=!row.previous_hash||!!(await prisma.security_events.findUnique({where:{current_hash:row.previous_hash},select:{id:true}}));return NextResponse.json({event:{id:row.id,chain_id:row.chain_id,invocation_id:row.invocation_id,event_type:row.event_type,actor_id:row.actor_id,payload:row.payload,created_at:row.created_at},verified:verified&&priorExists,checks:{content_hash:verified,signature:verified,previous_link:priorExists,external_anchor:false},chain:{previous_hash:row.previous_hash,current_hash:row.current_hash}})
+}

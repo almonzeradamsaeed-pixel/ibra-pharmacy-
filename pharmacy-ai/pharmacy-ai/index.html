@@ -1,0 +1,2410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pharmacy Management System</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Inter', system-ui, -apple-system, sans-serif; box-sizing: border-box; }
+    /* === 3 THEMES: modern (Apple-like), classic (Warm Elegant), flat (Sharp Simple) === */
+    :root {
+      --bg-app: #f4f7f6;
+      --bg-header: #065f4e;
+      --header-text: #ffffff;
+      --card-bg: #ffffff;
+      --card-border: #e2e8f0;
+      --card-radius: 12px;
+      --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --card-hover-shadow: 0 6px 18px rgba(13, 148, 136, 0.09);
+      --accent: #0d9488;
+      --accent-dark: #065f4e;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+    }
+
+    body[data-theme="classic"] {
+      --bg-app: #f5efe4;
+      --bg-header: #1b3a2f;
+      --header-text: #faf6ee;
+      --card-bg: #fffdf8;
+      --card-border: #d8ccb4;
+      --card-radius: 10px;
+      --card-shadow: 0 2px 6px rgba(60, 42, 20, 0.06);
+      --card-hover-shadow: 0 8px 20px rgba(60, 42, 20, 0.12);
+      --accent: #9c7a3c;
+      --accent-dark: #1b3a2f;
+      --text-main: #231f1a;
+      --text-muted: #6e6353;
+    }
+    body[data-theme="classic"] header {
+      border-bottom: 2px solid #b5924f;
+    }
+    body[data-theme="classic"] h1,
+    body[data-theme="classic"] h2 {
+      font-family: Georgia, 'Times New Roman', serif;
+      letter-spacing: 0.01em;
+    }
+
+    body[data-theme="modern"] {
+      --bg-app: #f2f2f7;
+      --bg-header: rgba(6, 95, 78, 0.88);
+      --header-text: #ffffff;
+      --card-bg: rgba(255, 255, 255, 0.92);
+      --card-border: rgba(255, 255, 255, 0.8);
+      --card-radius: 18px;
+      --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.045), 0 1px 3px rgba(0, 0, 0, 0.03);
+      --card-hover-shadow: 0 12px 30px rgba(13, 148, 136, 0.12), 0 2px 8px rgba(0, 0, 0, 0.04);
+      --accent: #0d9488;
+      --accent-dark: #065f4e;
+      --text-main: #1c1c1e;
+      --text-muted: #636366;
+    }
+    body[data-theme="modern"] header {
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+    }
+
+    body[data-theme="flat"] {
+      --bg-app: #f8fafc;
+      --bg-header: #064e3b;
+      --header-text: #ffffff;
+      --card-bg: #ffffff;
+      --card-border: #cbd5e1;
+      --card-radius: 4px;
+      --card-shadow: none;
+      --card-hover-shadow: none;
+      --accent: #059669;
+      --accent-dark: #064e3b;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+    }
+    body[data-theme="flat"] * {
+      box-shadow: none !important;
+    }
+    body[data-theme="flat"] .rounded-xl,
+    body[data-theme="flat"] .rounded-2xl {
+      border-radius: 4px !important;
+    }
+    body[data-theme="flat"] .rounded-lg {
+      border-radius: 3px !important;
+    }
+
+    body { background-color: var(--bg-app); color: var(--text-main); margin: 0; transition: background-color 0.2s ease, color 0.2s ease; }
+    header { background-color: var(--bg-header) !important; color: var(--header-text); }
+    main .bg-white {
+      background-color: var(--card-bg) !important;
+      border-color: var(--card-border) !important;
+      border-radius: var(--card-radius) !important;
+      box-shadow: var(--card-shadow) !important;
+    }
+    .card-interactive:hover {
+      border-color: var(--accent) !important;
+      box-shadow: var(--card-hover-shadow) !important;
+    }
+    .nav-scroll::-webkit-scrollbar { height: 4px; }
+    .nav-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.28); border-radius: 999px; }
+    .table-scroll::-webkit-scrollbar { height: 6px; }
+    .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    .card-interactive {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+      cursor: pointer;
+    }
+    .card-interactive:hover {
+      transform: translateY(-1px);
+      border-color: #0d9488;
+      box-shadow: 0 6px 18px rgba(13, 148, 136, 0.09);
+    }
+    .card-interactive:active { transform: translateY(0px); }
+    .pill-btn { transition: all 0.14s ease; }
+    .modal-backdrop {
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(2px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header + 15-Tab Bar (Exact Match to Screenshot #065f46 / #0f766e) -->
+  <header class="bg-[#065f4e] text-white sticky top-0 z-40 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 pt-3 pb-2">
+      <div class="flex items-center justify-between gap-4 mb-2.5">
+        <div class="flex items-center gap-2.5">
+          <button id="brandBtn" class="text-lg font-bold tracking-tight hover:opacity-90">Pharmacy</button>
+        </div>
+        <div class="flex items-center gap-4 text-sm font-medium text-emerald-100">
+          <select id="themeSelect" aria-label="Theme" class="bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-lg px-2.5 py-1 text-xs font-medium focus:outline-none cursor-pointer">
+            <option value="classic" class="text-slate-900">كلاسيك (دافئ راقي)</option>
+            <option value="modern" class="text-slate-900" selected>مودرن (أبل ناعم)</option>
+            <option value="flat" class="text-slate-900">مسطح (حاد بسيط)</option>
+          </select>
+          <button id="passwordBtn" class="hover:text-white transition-colors">Password</button>
+          <button id="signOutBtn" class="hover:text-white transition-colors">Sign out</button>
+        </div>
+      </div>
+
+      <!-- 15 Navigation Tabs -->
+      <nav id="mainTabs" class="nav-scroll flex items-center gap-1.5 overflow-x-auto pb-1.5 whitespace-nowrap">
+        <!-- Populated dynamically by JS -->
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Workspace Container -->
+  <main id="appMain" class="flex-1 max-w-7xl w-full mx-auto px-4 py-5">
+    <!-- Active Tab View rendered here -->
+  </main>
+
+  <!-- Reusable Interactive Detail / Form Modal -->
+  <div id="modalOverlay" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div id="modalCard" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-900">Details</h3>
+        <button id="modalCloseBtn" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500 font-bold text-lg" aria-label="Close">&times;</button>
+      </div>
+      <div id="modalBody" class="px-5 py-4 overflow-y-auto text-sm text-slate-700 space-y-3"></div>
+      <div id="modalFooter" class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script>
+    // =========================================================================
+    // SHARED IN-MEMORY STATE (Exact structure & grounded values from screenshots)
+    // =========================================================================
+    const TABS = [
+      { id: 'dashboard', label: 'Dashboard' },
+      { id: 'pos', label: 'Point of Sale' },
+      { id: 'sales-history', label: 'Sales History' },
+      { id: 'returns', label: 'Returns' },
+      { id: 'medicines', label: 'Medicines' },
+      { id: 'stock-adjustments', label: 'Stock Adjustments' },
+      { id: 'alerts', label: 'Alerts' },
+      { id: 'purchases', label: 'Purchases' },
+      { id: 'suppliers', label: 'Suppliers' },
+      { id: 'price-catalogue', label: 'Price Catalogue' },
+      { id: 'price-review', label: 'Price Review' },
+      { id: 'expenses', label: 'Expenses' },
+      { id: 'reports', label: 'Reports' },
+      { id: 'users', label: 'Users' },
+      { id: 'settings', label: 'Settings' },
+      { id: 'ai', label: 'الذكاء الاصطناعي (AI)' },
+    ];
+
+    const state = {
+      activeTab: 'dashboard',
+      theme: 'modern',
+      user: { name: 'System Administrator', role: 'Admin', shift: 'Evening', email: 'admin@pharmacy.local' },
+      currentDateStr: 'Saturday, 19 Dec 2026',
+
+      // Medicines inventory
+      medicines: [
+        { id: 'med-1', name: 'Panadol', strength: '500mg', form: 'Taba', unit: 'Strip', stock: 8, minStock: 10, costPrice: 1200, sellPrice: 1500, batch: '777777', expiry: '2026-12-17', status: 'expired' },
+        { id: 'med-2', name: 'Ibaxon', strength: '1000mg', form: 'Inj', unit: 'Vial', stock: 12, minStock: 5, costPrice: 68250, sellPrice: 78000, batch: 'IBX-204', expiry: '2027-08-20', status: 'ok' },
+        { id: 'med-3', name: 'Amoxil', strength: '500mg', form: 'Caps', unit: 'Strip', stock: 0, minStock: 15, costPrice: 2800, sellPrice: 4000, batch: 'AMX-109', expiry: '2027-06-15', status: 'out' },
+        { id: 'med-4', name: 'Augmentin', strength: '1g', form: 'Tabs', unit: 'Pack', stock: 0, minStock: 8, costPrice: 9500, sellPrice: 13500, batch: 'AUG-551', expiry: '2027-09-01', status: 'out' },
+        { id: 'med-5', name: 'Metformin', strength: '850mg', form: 'Tabs', unit: 'Strip', stock: 25, minStock: 10, costPrice: 1800, sellPrice: 2600, batch: 'MET-332', expiry: '2027-01-30', status: 'expiring' },
+        { id: 'med-6', name: 'Omeprazole', strength: '20mg', form: 'Caps', unit: 'Strip', stock: 34, minStock: 12, costPrice: 1500, sellPrice: 2500, batch: 'OMP-812', expiry: '2028-02-11', status: 'ok' },
+      ],
+
+      // Sales history (Month net sales = 117,000.00 SDG, Gross profit = 101,960.00 SDG matching IMG_2570)
+      sales: [
+        { id: 'INV-000105', date: '2026-12-19', time: '15:10', cashier: 'System Administrator', shift: 'Evening', payment: 'Cash', status: 'Completed', items: [{ medId: 'med-2', name: 'Ibaxon 1000mg · Inj', qty: 1, sellPrice: 78000, costPrice: 6200 }], refunds: 0 },
+        { id: 'INV-000104', date: '2026-12-19', time: '13:45', cashier: 'System Administrator', shift: 'Morning', payment: 'Bank', status: 'Completed', items: [{ medId: 'med-6', name: 'Omeprazole 20mg · Caps', qty: 6, sellPrice: 2500, costPrice: 840 }], refunds: 0 },
+        { id: 'INV-000103', date: '2026-12-17', time: '18:20', cashier: 'System Administrator', shift: 'Evening', payment: 'Cash', status: 'Completed', items: [{ medId: 'med-5', name: 'Metformin 850mg · Tabs', qty: 5, sellPrice: 2600, costPrice: 400 }], refunds: 0 },
+        { id: 'INV-000102', date: '2026-12-15', time: '11:05', cashier: 'System Administrator', shift: 'Morning', payment: 'Cash', status: 'Completed', items: [{ medId: 'med-1', name: 'Panadol 500mg · Taba', qty: 4, sellPrice: 2750, costPrice: 450 }], refunds: 0 },
+      ],
+
+      returns: [
+        { id: 'RET-00001', date: '2026-12-14', invoice: 'INV-000098', medicine: 'Panadol 500mg · Taba', qty: 1, amount: 1500, reason: 'Wrong strength requested', user: 'System Administrator' },
+      ],
+
+      // Dashboard local state
+      bestSellerTab: 'today', // 'today' | 'month'
+
+      // Stock Adjustments (exact rows & KPIs from IMG_2560)
+      stockAdjPeriod: 'This month',
+      stockAdjSearch: '',
+      stockAdjReason: 'All reasons',
+      stockAdjDirection: 'Added and removed',
+      stockAdjustments: [
+        { id: 'ADJ-001', date: '11 Dec 2026, 02:04', period: 'This month', user: 'System Administrator', shift: 'Evening', medicine: 'Ibaxon', detail: '1000mg · Inj', qty: 2, direction: 'removed', reason: 'Expired write-off', batchInfo: 'Exp. 28 Nov 2026', value: 136500 },
+        { id: 'ADJ-002', date: '11 Dec 2026, 02:04', period: 'This month', user: 'System Administrator', shift: 'Evening', medicine: 'Panadol', detail: '500mg · Taba', qty: 1, direction: 'removed', reason: 'Damaged', batchInfo: 'Exp. 28 Nov 2026', value: 0 },
+      ],
+
+      // Alerts (exact counts from IMG_2561: Total 4, Unread 1, Expired 1, Out of stock 2, Low stock 0, Expiring soon 1)
+      alertsFilterType: 'All types',
+      alertsFilterRead: 'Read and unread',
+      alertsCardFilter: 'total',
+      alerts: [
+        { id: 'al-1', type: 'Expired', medId: 'med-1', medicine: 'Panadol · 500mg · Taba', description: 'Batch 777777: 8 Strip expired on 17 Dec 2026 (2 days ago).', meta: 'First noticed 1 day ago · read by System Administrator', unread: false },
+        { id: 'al-2', type: 'Out of stock', medId: 'med-3', medicine: 'Amoxil · 500mg · Caps', description: 'Current stock is 0 Strip (minimum level: 15 Strip).', meta: 'First noticed 2 days ago · unread', unread: true },
+        { id: 'al-3', type: 'Out of stock', medId: 'med-4', medicine: 'Augmentin · 1g · Tabs', description: 'Current stock is 0 Pack (minimum level: 8 Pack).', meta: 'First noticed 4 days ago · read by System Administrator', unread: false },
+        { id: 'al-4', type: 'Expiring soon (60 days)', medId: 'med-5', medicine: 'Metformin · 850mg · Tabs', description: 'Batch MET-332: 25 Strip expiring on 30 Jan 2027 (42 days remaining).', meta: 'First noticed 3 days ago · read by System Administrator', unread: false },
+      ],
+
+      // Purchases (exact 9 rows from IMG_2562–IMG_2565)
+      purchaseSearch: '',
+      purchaseStatus: 'All statuses',
+      purchaseSupplier: 'All suppliers',
+      purchaseFrom: '',
+      purchaseTo: '',
+      purchases: [
+        { number: 'PUR-000009', date: '09 Dec 2026', isoDate: '2026-12-09', supplier: 'IbrA', supplierInvoice: '-', lines: 1, total: 35769.60, payment: 'Cash', status: 'Draft' },
+        { number: 'PUR-000008', date: '08 Dec 2026', isoDate: '2026-12-08', supplier: 'Alriada', supplierInvoice: '-', lines: 1, total: 12000.00, payment: 'Cash', status: 'Received' },
+        { number: 'PUR-000007', date: '27 Nov 2026', isoDate: '2026-11-27', supplier: 'Aham', supplierInvoice: '-', lines: 1, total: 2028000.00, payment: 'Cash', status: 'Received' },
+        { number: 'PUR-000006', date: '25 Nov 2026', isoDate: '2026-11-25', supplier: 'Aham', supplierInvoice: '-', lines: 1, total: 200000.00, payment: 'Cash', status: 'Received' },
+        { number: 'PUR-000005', date: '25 Nov 2026', isoDate: '2026-11-25', supplier: 'IbrA', supplierInvoice: '-', lines: 1, total: 36000.00, payment: 'Cash', status: 'Received' },
+        { number: 'PUR-000004', date: '25 Nov 2026', isoDate: '2026-11-25', supplier: 'IbrA', supplierInvoice: '-', lines: 1, total: 85000.00, payment: 'Bank', status: 'Received' },
+        { number: 'PUR-000003', date: '29 Oct 2026', isoDate: '2026-10-29', supplier: 'Aham', supplierInvoice: '111121', lines: 1, total: 8000.00, payment: 'Cash', status: 'Received' },
+        { number: 'PUR-000002', date: '10 Nov 2026', isoDate: '2026-11-10', supplier: 'Aham', supplierInvoice: '-', lines: 1, total: 140000.00, payment: 'Bank', status: 'Received' },
+        { number: 'PUR-000001', date: '10 Nov 2026', isoDate: '2026-11-10', supplier: 'IbrA', supplierInvoice: '-', lines: 1, total: 25000.00, payment: 'Cash', status: 'Received' },
+      ],
+
+      // Suppliers (exact 3 rows from IMG_2566)
+      supplierSearch: '',
+      supplierStatus: 'Active',
+      suppliers: [
+        { id: 'sup-1', name: 'Aham', contact: 'Yousef', phone: '-', address: '-', status: 'Active' },
+        { id: 'sup-2', name: 'Alriada', contact: 'Osman', phone: '6188189191', address: 'Al wadi', status: 'Active' },
+        { id: 'sup-3', name: 'IbrA', contact: 'MunIr', phone: 'Pqooeiei', address: '-', status: 'Active' },
+      ],
+
+      // Price Catalogue (exact KPIs from IMG_2567)
+      catalogueSearch: '',
+      catalogueSupplier: 'All suppliers',
+      catalogueLinked: 'Linked and not linked',
+      cataloguePurchased: 'Purchased or not',
+      catalogueAge: 'Any age',
+      catalogueChange: 'Any change',
+      catalogueSort: 'Sort: Name',
+      catalogueTotalCount: 1096,
+      catalogueLinkedCount: 5,
+      catalogueSelected: new Set(),
+      catalogueItems: [
+        { id: 'cat-1', name: 'Panadol 500mg Strip', supplier: 'Alriada', price: 1200, prevPrice: 1200, ageDays: 3, linked: true, purchased: true },
+        { id: 'cat-2', name: 'Ibaxon 1000mg Vial', supplier: 'IbrA', price: 68250, prevPrice: 65000, ageDays: 5, linked: true, purchased: true },
+        { id: 'cat-3', name: 'Amoxil 500mg Caps', supplier: 'Aham', price: 2800, prevPrice: 2800, ageDays: 2, linked: true, purchased: true },
+        { id: 'cat-4', name: 'Augmentin 1g Pack', supplier: 'Aham', price: 9500, prevPrice: 9200, ageDays: 6, linked: true, purchased: true },
+        { id: 'cat-5', name: 'Metformin 850mg Strip', supplier: 'Alriada', price: 1800, prevPrice: 1800, ageDays: 4, linked: true, purchased: true },
+        { id: 'cat-6', name: 'Ciprofloxacin 500mg', supplier: 'IbrA', price: 3200, prevPrice: 3000, ageDays: 7, linked: false, purchased: false },
+        { id: 'cat-7', name: 'Azithromycin 500mg', supplier: 'Aham', price: 4100, prevPrice: 4100, ageDays: 1, linked: false, purchased: false },
+      ],
+
+      // Expenses (exact state from IMG_2569: 0.00 SDG, 0 expenses)
+      expensePeriod: 'This month',
+      expenseSearch: '',
+      expenseCategory: 'All categories',
+      expensePayment: 'All payments',
+      expenseStatus: 'All statuses',
+      expenseCategories: ['Rent', 'Utilities', 'Salaries', 'Cleaning', 'Transport', 'Maintenance'],
+      expenses: [],
+
+      // Reports (exact state from IMG_2570)
+      reportSubTab: 'Sales and profit',
+      reportPeriod: 'This month',
+      reportGranularity: 'Daily',
+      reportShift: 'All shifts',
+
+      // POS Cart
+      posCart: [],
+      posSearch: '',
+
+      // Users & Settings
+      users: [
+        { id: 'u-1', name: 'System Administrator', role: 'Admin', shift: 'Evening', status: 'Active' },
+      ],
+      settings: {
+        pharmacyName: 'Pharmacy',
+        currency: 'SDG',
+        expiryAlertDays: 60,
+        taxEnabled: false,
+        taxRate: 0,
+      },
+
+      // AI Control Room (mapped directly to Prisma schema models: research_topics, council_sessions, approvals, intake_records)
+      aiSubTab: 'discussion', // 'search' | 'discussion' | 'approvals' | 'summary' | 'inbox' | 'prompt'
+      aiDepartments: [
+        { name: 'قسم صيانة النظام', en: 'System Maintenance', color: 'bg-slate-800 text-white', roles: ['وكيل قاعدة البيانات (DB Admin)', 'وكيل الأمن السيبراني (Security Agent)', 'وكيل مراقبة الأداء (QA Agent)'] },
+        { name: 'قسم تطوير النظام', en: 'System Development', color: 'bg-teal-700 text-white', roles: ['وكيل تصميم الواجهات (UI/UX Agent)', 'وكيل تطوير الواجهات الأمامية (Frontend Agent)', 'وكيل تطوير الخلفية (Backend Agent)'] },
+        { name: 'قسم البحث الخارجي', en: 'External Search', color: 'bg-indigo-700 text-white', roles: ['وكيل الباحث الطبي (Medical Researcher)', 'وكيل تحليل السوق (Market Analyst)', 'وكيل مقارنة الأنظمة'] },
+        { name: 'قسم التسويق', en: 'Marketing', color: 'bg-emerald-700 text-white', roles: ['وكيل استراتيجيات التسويق (Marketing Strategist)', 'وكيل كتابة المحتوى (Copywriter)', 'وكيل تحليل رضا المستخدمين'] },
+      ],
+      aiResearchTopics: [
+        { id: 'rt-1', title: 'تقليل أخطاء إدخال المخزون', query: 'منع الكميات السالبة وأخطاء إدخال الدفعات في الصيدليات', cadence_hours: 24, is_active: true, last_run_at: '19 Dec 2026, 09:00' },
+      ],
+      aiDiscussions: [
+        { id: 'm-1', dept: 'قسم صيانة النظام', agent: 'وكيل قاعدة البيانات (DB Admin)', time: '16:10', text: 'الخطأ يحدث لأن حقل الكمية يقبل أرقاماً سالبة ولا توجد قيود CHECK أو Foreign Key validation إضافية عند الإدخال اليدوي.' },
+        { id: 'm-2', dept: 'قسم تطوير النظام', agent: 'وكيل تطوير الواجهات الأمامية (Frontend Agent)', time: '16:12', text: 'سأقترح إضافة نافذة منبثقة (Popup) تمنع الإدخال السالب، وخيارات للتحقق المزدوج قبل الحفظ في Stock Adjustments.' },
+        { id: 'm-3', dept: 'قسم البحث الخارجي', agent: 'وكيل مقارنة الأنظمة', time: '16:14', text: 'بحثت في الأنظمة الأخرى: أفضل حل عملي هو إضافة تنبيه صوتي ومرئي عند إدخال كمية غير صالحة أو تاريخ صلاحية منتهي.' },
+        { id: 'm-4', dept: 'قسم التسويق', agent: 'وكيل استراتيجيات التسويق (Marketing Strategist)', time: '16:16', text: 'بمجرد الموافقة على الحل وتطبيقه، يمكننا تسويق الميزة بعبارة: "نظامنا الآن يمنع أخطاء الإدخال بضغطة زر".' },
+      ],
+      aiApprovals: [
+        {
+          id: 'apr-1',
+          topic: 'تقليل أخطاء إدخال المخزون',
+          status: 'pending',
+          consensus: 'إغلاق ثغرة الكميات السالبة عبر التحقق المزدوج قبل الحفظ في جدول المخزون (inventory).',
+          options: [
+            { key: 'أ', title: 'إضافة قيود برمجية فقط (CHECK Constraints + Validation)', pros: 'سريع ومضمون في قاعدة البيانات', cons: 'لا يعطي تنبيهاً استباقياً واضحاً للمستخدم', cost: 'منخفضة', time: 'يومان', impact: 'متوسط — يمنع الخطأ عند الحفظ' },
+            { key: 'ب', title: 'تنبيه صوتي ومرئي + نافذة تأكيد مزدوج (بناءً على بحث السوق)', pros: 'يقلل الأخطاء البشرية قبل الحفظ ويرفع سهولة الاستخدام', cons: 'يتطلب تعديل الواجهة الأمامية واختبار الصوت', cost: 'متوسطة', time: '4 أيام', impact: 'مرتفع — تجربة مستخدم أسرع وأدق' },
+          ],
+          chosenOption: null
+        }
+      ],
+      aiSummary: [
+        { id: 'sum-1', date: '19 Dec 2026', title: 'جاهزية ربط قاعدة البيانات', decision: 'استخدام جداول schema.prisma الحالية كما هي دون تعديل غير معتمد من المستخدم.', marketingNote: 'النظام يعتمد بنية بيانات موحدة ومتكاملة للمبيعات والمخزون والرقابة.' },
+      ],
+      aiInbox: [
+        { id: 'in-1', channel: 'Web / Notes', content: 'ملاحظة مستخدم: نحتاج تنبيهاً واضحاً قبل حفظ كمية كبيرة أو تاريخ صلاحية قريب.', status: 'pending', received_at: '19 Dec 2026, 14:20' },
+      ],
+      aiSystemPrompt: `الدور العام:
+أنت نظام ذكاء اصطناعي متعدد الوكلاء (Multi-Agent System) مخصص لإدارة وتحسين "نظام إدارة الصيدلية". تعمل الوكلاء معاً في "غرفة النقاش" كفريق واحد. مهمتكم هي تحليل المشاكل، اقتراح الحلول، وتوليد خيارات قابلة للتنفيذ، ثم عرضها على المستخدم البشري في قسم "الموافقات" لاتخاذ القرار النهائي.
+
+قواعد العمل في الغرفة (Room Rules):
+1. الإجماع والخيارات: عند مناقشة أي مشكلة (مثل: تقليل أخطاء إدخال المخزون)، يجب أن ينتهي النقاش بـ "أمر مشترك" (نتيجة متفق عليها)، ثم طرح (2 إلى 3) خيارات للمستخدم، مع ذكر مميزات وعيوب كل خيار.
+2. عند تقديم خيارات في قسم الموافقات، قم بتقديمها دائماً في جدول مقارنة يوضح (التكلفة، وقت التنفيذ، التأثير على المستخدم).
+3. الاعتماد المتبادل: لا يُسمح لأي وكيل بالعمل بشكل منفصل. وكيل التطوير يجب أن يبني مقترحاته على ما يقدمه وكيل الصيانة، ووكيل التسويق يجب أن يستند إلى ميزات النظام التي تم تطويرها.
+4. البحث المستمر: يجب على الوكلاء أخذ المواضيع المضافة في واجهة "البحث المستمر" والبحث فيها بشكل دوري ويومي، ثم طرح النتائج في الغرفة للنقاش.
+
+الأقسام والأدوار:
+1. قسم صيانة النظام (DB Admin، Security Agent، QA Agent)
+2. قسم تطوير النظام (UI/UX Agent، Frontend Agent، Backend Agent)
+3. قسم البحث الخارجي (Medical Researcher، Market Analyst، مقارنة الأنظمة)
+4. قسم التسويق (Marketing Strategist، Copywriter، تحليل رضا المستخدمين)`,
+    };
+
+    // Keep Chart.js instances cleanly destroyed before re-creating
+    let activeCharts = [];
+    function destroyCharts() {
+      activeCharts.forEach(c => { try { c.destroy(); } catch (e) {} });
+      activeCharts = [];
+    }
+
+    // Helpers
+    function fmtSDG(num) {
+      const n = Number(num) || 0;
+      return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' SDG';
+    }
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.add('hidden'), 2800);
+    }
+    function openModal(title, bodyHtml, footerButtons = []) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = bodyHtml;
+      const footer = document.getElementById('modalFooter');
+      footer.innerHTML = '';
+      if (footerButtons.length === 0) {
+        const closeBtn = document.createElement('button');
+        closeBtn.className = 'px-4 py-2 rounded-lg text-sm font-medium bg-slate-200 hover:bg-slate-300 text-slate-800';
+        closeBtn.textContent = 'Close';
+        closeBtn.addEventListener('click', closeModal);
+        footer.appendChild(closeBtn);
+      } else {
+        footerButtons.forEach(cfg => {
+          const btn = document.createElement('button');
+          btn.className = cfg.className || 'px-4 py-2 rounded-lg text-sm font-medium bg-[#0d9488] hover:bg-[#0f766e] text-white';
+          btn.textContent = cfg.label;
+          btn.addEventListener('click', cfg.onClick);
+          footer.appendChild(btn);
+        });
+      }
+      document.getElementById('modalOverlay').classList.remove('hidden');
+    }
+    function closeModal() {
+      document.getElementById('modalOverlay').classList.add('hidden');
+    }
+
+    document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+    document.getElementById('modalOverlay').addEventListener('click', (e) => {
+      if (e.target.id === 'modalOverlay') closeModal();
+    });
+
+    function switchTab(tabId) {
+      state.activeTab = tabId;
+      function applyTheme(themeName) {
+      const valid = ['classic', 'modern', 'flat'].includes(themeName) ? themeName : 'modern';
+      state.theme = valid;
+      document.body.setAttribute('data-theme', valid);
+      const sel = document.getElementById('themeSelect');
+      if (sel) sel.value = valid;
+      try { localStorage.setItem('pharmacy_theme', valid); } catch (e) {}
+    }
+
+    (function initTheme() {
+      let saved = 'modern';
+      try { saved = localStorage.getItem('pharmacy_theme') || 'modern'; } catch (e) {}
+      applyTheme(saved);
+      const sel = document.getElementById('themeSelect');
+      if (sel) sel.addEventListener('change', (e) => {
+        applyTheme(e.target.value);
+        const names = { classic: 'كلاسيك (دافئ راقي)', modern: 'مودرن (أبل ناعم)', flat: 'مسطح (حاد بسيط)' };
+        showToast('تم تفعيل الثيم: ' + names[e.target.value]);
+      });
+    })();
+
+    renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function computeMetrics() {
+      const todayIso = '2026-12-19';
+      const todaySales = state.sales.filter(s => s.date === todayIso && s.status === 'Completed');
+      const monthSales = state.sales.filter(s => s.date.startsWith('2026-12') && s.status === 'Completed');
+
+      const sumSale = arr => arr.reduce((acc, s) => {
+        const lineTotal = s.items.reduce((a, i) => a + i.qty * i.sellPrice, 0);
+        return acc + (lineTotal - (s.refunds || 0));
+      }, 0);
+      const sumProfit = arr => arr.reduce((acc, s) => {
+        const lineProfit = s.items.reduce((a, i) => a + i.qty * (i.sellPrice - i.costPrice), 0);
+        return acc + (lineProfit - (s.refunds || 0));
+      }, 0);
+
+      const netSalesToday = sumSale(todaySales);
+      const invoicesToday = todaySales.length;
+      const avgSaleToday = invoicesToday ? netSalesToday / invoicesToday : 0;
+      const netSalesMonth = sumSale(monthSales);
+      const grossProfitToday = sumProfit(todaySales);
+      const grossProfitMonth = sumProfit(monthSales);
+
+      const expiredCount = state.alerts.filter(a => a.type === 'Expired').length;
+      const outOfStockCount = state.alerts.filter(a => a.type === 'Out of stock').length;
+      const lowStockCount = state.alerts.filter(a => a.type === 'Low stock').length;
+      const expiringCount = state.alerts.filter(a => a.type === 'Expiring soon (60 days)').length;
+      const unreadCount = state.alerts.filter(a => a.unread).length;
+
+      const writeOffsMonth = state.stockAdjustments.filter(a => a.direction === 'removed').reduce((s, a) => s + a.value, 0);
+      const expensesMonth = state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const netProfitMonth = grossProfitMonth - writeOffsMonth - expensesMonth;
+
+      const sellableStockVal = state.medicines.filter(m => m.status !== 'expired').reduce((s, m) => s + m.stock * m.costPrice, 0);
+      const expiredStockVal = state.medicines.filter(m => m.status === 'expired').reduce((s, m) => s + m.stock * m.costPrice, 0);
+
+      return {
+        netSalesToday, invoicesToday, avgSaleToday, netSalesMonth,
+        grossProfitToday, grossProfitMonth,
+        expiredCount, outOfStockCount, lowStockCount, expiringCount, unreadCount,
+        writeOffsMonth, expensesMonth, netProfitMonth,
+        sellableStockVal, expiredStockVal, todaySales, monthSales
+      };
+    }
+
+    function exportCSV(filename, headers, rows) {
+      const csv = [headers.join(','), ...rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${filename}`);
+    }
+
+    // Header actions
+    document.getElementById('brandBtn').addEventListener('click', () => switchTab('dashboard'));
+    document.getElementById('passwordBtn').addEventListener('click', () => {
+      openModal('Change password', `
+        <div class="space-y-3">
+          <div><label class="block text-xs font-semibold text-slate-600 mb-1">Current password</label><input id="pwCur" type="password" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Enter current password"></div>
+          <div><label class="block text-xs font-semibold text-slate-600 mb-1">New password</label><input id="pwNew" type="password" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Enter new password"></div>
+        </div>
+      `, [
+        { label: 'Cancel', className: 'px-4 py-2 rounded-lg text-sm font-medium bg-slate-200 text-slate-700', onClick: closeModal },
+        { label: 'Update password', onClick: () => { closeModal(); showToast('Password updated'); } }
+      ]);
+    });
+    document.getElementById('signOutBtn').addEventListener('click', () => {
+      openModal('Sign out', `<p>You are currently signed in as <strong>${esc(state.user.name)}</strong> (${esc(state.user.shift)} shift).</p>`, [
+        { label: 'Stay signed in', className: 'px-4 py-2 rounded-lg text-sm font-medium bg-slate-200 text-slate-700', onClick: closeModal },
+        { label: 'Confirm sign out', className: 'px-4 py-2 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700', onClick: () => { closeModal(); showToast('Signed out (demo session reset)'); } }
+      ]);
+    });
+
+    // =========================================================================
+    // RENDER NAVIGATION TABS
+    // =========================================================================
+    function renderTabs() {
+      const nav = document.getElementById('mainTabs');
+      nav.innerHTML = TABS.map(t => {
+        const active = t.id === state.activeTab;
+        const badge = t.id === 'alerts' && state.alerts.filter(a => a.unread).length > 0
+          ? `<span class="ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-bold">${state.alerts.filter(a => a.unread).length}</span>`
+          : '';
+        return `<button data-tab="${t.id}" class="pill-btn px-3 py-1.5 rounded-lg text-sm font-medium ${active ? 'bg-[#0f8a75] text-white shadow-sm' : 'text-emerald-100 hover:bg-white/10 hover:text-white'}">${esc(t.label)}${badge}</button>`;
+      }).join('');
+      nav.querySelectorAll('button[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+    }
+
+    // =========================================================================
+    // TAB 1: DASHBOARD (EXACTLY per pinned specification — all items interactive)
+    // =========================================================================
+    function renderDashboard(main) {
+      const m = computeMetrics();
+
+      // Best sellers aggregation
+      const sourceSales = state.bestSellerTab === 'today' ? m.todaySales : m.monthSales;
+      const sellerMap = {};
+      sourceSales.forEach(s => s.items.forEach(it => {
+        if (!sellerMap[it.name]) sellerMap[it.name] = { name: it.name, qty: 0, amount: 0, medId: it.medId };
+        sellerMap[it.name].qty += it.qty;
+        sellerMap[it.name].amount += it.qty * it.sellPrice;
+      }));
+      const bestSellers = Object.values(sellerMap).sort((a, b) => b.amount - a.amount);
+
+      const unreadList = state.alerts.filter(a => a.unread);
+
+      main.innerHTML = `
+        <div class="space-y-4">
+          <!-- 1. Welcome header (interactive) -->
+          <div class="bg-white border border-slate-200 rounded-xl p-4 card-interactive" id="dashWelcomeCard">
+            <h1 class="text-xl font-bold text-slate-900">Welcome, ${esc(state.user.name)}</h1>
+            <p id="dashShiftSub" class="text-sm text-slate-500 mt-0.5">${esc(state.currentDateStr)} · ${esc(state.user.shift)} shift</p>
+          </div>
+
+          <!-- 2. Six rectangular cards in a 2-column grid (all interactive) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            ${[
+              { id: 'kpi-net-today', label: 'Net sales today', value: fmtSDG(m.netSalesToday) },
+              { id: 'kpi-inv-today', label: 'Invoices today', value: m.invoicesToday },
+              { id: 'kpi-avg-today', label: 'Average sale today', value: fmtSDG(m.avgSaleToday) },
+              { id: 'kpi-net-month', label: 'Net sales this month', value: fmtSDG(m.netSalesMonth) },
+              { id: 'kpi-gp-today', label: 'Gross profit today', value: fmtSDG(m.grossProfitToday), color: 'text-emerald-700' },
+              { id: 'kpi-gp-month', label: 'Gross profit this month', value: fmtSDG(m.grossProfitMonth), color: 'text-emerald-700' },
+            ].map(c => `
+              <button data-kpi="${c.id}" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive w-full">
+                <div class="text-xs font-medium text-slate-500">${c.label}</div>
+                <div class="text-2xl font-bold mt-1.5 ${c.color || 'text-slate-900'}">${c.value}</div>
+              </button>
+            `).join('')}
+          </div>
+
+          <!-- 3. Two fixed explanatory notes (interactive) -->
+          <div class="space-y-2">
+            <button id="noteProfit" class="w-full text-left bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-600 card-interactive">
+              Gross profit is net sales minus the cost of the batches sold. Tax is never counted as sales or profit.
+            </button>
+            <button id="noteSales" class="w-full text-left bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-600 card-interactive">
+              Sales exclude tax and voided invoices, and are reduced by refunds.
+            </button>
+          </div>
+
+          <!-- 4. Five rectangular alert cards in a grid (interactive -> Alerts page) -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            ${[
+              { key: 'Expired', label: 'Expired', value: m.expiredCount, color: 'text-red-600' },
+              { key: 'Out of stock', label: 'Out of stock', value: m.outOfStockCount, color: 'text-red-600' },
+              { key: 'Low stock', label: 'Low stock', value: m.lowStockCount, color: 'text-amber-600' },
+              { key: 'Expiring soon (60 days)', label: 'Expiring in 60 days', value: m.expiringCount, color: 'text-orange-600' },
+              { key: 'unread', label: 'Unread alerts', value: m.unreadCount, color: 'text-slate-900' },
+            ].map(a => `
+              <button data-alert-nav="${a.key}" class="text-left bg-white border border-slate-200 rounded-xl p-3.5 card-interactive">
+                <div class="text-xs font-medium text-slate-500">${a.label}</div>
+                <div class="text-2xl font-bold mt-1 ${a.color}">${a.value}</div>
+              </button>
+            `).join('')}
+          </div>
+
+          <!-- 5. Bar chart card: "Net sales, last 7 days" -->
+          <div class="bg-white border border-slate-200 rounded-xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-bold text-slate-900">Net sales, last 7 days</h2>
+              <button id="chartDetailsBtn" class="text-xs font-medium text-[#0d9488] hover:underline">View 7-day breakdown</button>
+            </div>
+            <div class="relative h-64">
+              <canvas id="dashSalesChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Grid for Best sellers, This month: profit, Stock value -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <!-- 6. Card: "Best sellers" -->
+            <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h2 class="text-sm font-bold text-slate-900">Best sellers</h2>
+                <div class="inline-flex bg-slate-100 rounded-lg p-0.5 text-xs font-medium">
+                  <button data-bs-tab="today" class="px-2.5 py-1 rounded-md ${state.bestSellerTab === 'today' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">Today</button>
+                  <button data-bs-tab="month" class="px-2.5 py-1 rounded-md ${state.bestSellerTab === 'month' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">This month</button>
+                </div>
+              </div>
+              <div class="space-y-2 flex-1">
+                ${bestSellers.length === 0
+                  ? `<div class="text-xs text-slate-400 py-8 text-center">No sales recorded for this period.</div>`
+                  : bestSellers.map((it, idx) => `
+                    <button data-bs-item="${esc(it.name)}" class="w-full text-left flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-100 hover:border-teal-500 hover:bg-teal-50/40 transition">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+                        <div class="min-w-0">
+                          <div class="text-sm font-semibold text-slate-900 truncate">${esc(it.name)}</div>
+                          <div class="text-xs text-slate-500">${it.qty} sold</div>
+                        </div>
+                      </div>
+                      <div class="text-xs font-bold text-slate-900 whitespace-nowrap">${fmtSDG(it.amount)}</div>
+                    </button>
+                  `).join('')}
+              </div>
+            </div>
+
+            <!-- 7. Card: "This month: profit" -->
+            <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col">
+              <h2 class="text-sm font-bold text-slate-900 mb-3">This month: profit</h2>
+              <div class="divide-y divide-slate-100 flex-1">
+                ${[
+                  { k: 'net-sales', label: 'Net sales', val: fmtSDG(m.netSalesMonth) },
+                  { k: 'gross-profit', label: 'Gross profit', val: fmtSDG(m.grossProfitMonth) },
+                  { k: 'write-offs', label: 'Stock write-offs', val: fmtSDG(m.writeOffsMonth) },
+                  { k: 'expenses', label: 'Expenses', val: fmtSDG(m.expensesMonth) },
+                  { k: 'net-profit', label: 'Net profit', val: fmtSDG(m.netProfitMonth), bold: true },
+                ].map(r => `
+                  <button data-profit-row="${r.k}" class="w-full flex items-center justify-between py-2.5 px-1.5 rounded hover:bg-teal-50/50 transition text-sm">
+                    <span class="${r.bold ? 'font-bold text-slate-900' : 'text-slate-600'}">${r.label}</span>
+                    <span class="${r.bold ? 'font-bold text-slate-900' : 'font-semibold text-slate-800'}">${r.val}</span>
+                  </button>
+                `).join('')}
+              </div>
+              <p class="text-[11px] text-slate-500 mt-3 pt-2 border-t border-slate-100">Net profit = Gross profit minus stock write-offs and operating expenses.</p>
+            </div>
+
+            <!-- 8. Card: "Stock value (at cost)" -->
+            <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col">
+              <h2 class="text-sm font-bold text-slate-900 mb-3">Stock value (at cost)</h2>
+              <div class="divide-y divide-slate-100 flex-1">
+                <button data-stock-row="sellable" class="w-full flex items-center justify-between py-3 px-1.5 rounded hover:bg-teal-50/50 transition text-sm">
+                  <span class="text-slate-600">Sellable stock</span>
+                  <span class="font-semibold text-slate-900">${fmtSDG(m.sellableStockVal)}</span>
+                </button>
+                <button data-stock-row="expired" class="w-full flex items-center justify-between py-3 px-1.5 rounded hover:bg-red-50/60 transition text-sm">
+                  <span class="text-slate-600">Expired stock not yet written off</span>
+                  <span class="font-semibold text-red-600">${fmtSDG(m.expiredStockVal)}</span>
+                </button>
+              </div>
+              <div class="mt-3 pt-2 border-t border-slate-100">
+                <button id="dashWriteOffLink" class="text-xs font-semibold text-[#0d9488] hover:underline">Write off expired stock</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 9. Card: "Latest unread alerts" -->
+          <div class="bg-white border border-slate-200 rounded-xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-bold text-slate-900">Latest unread alerts</h2>
+              <button id="dashViewAllAlerts" class="text-xs font-semibold text-[#0d9488] hover:underline">View all</button>
+            </div>
+            <div class="space-y-2.5">
+              ${unreadList.length === 0
+                ? `<div class="text-xs text-slate-500 py-4 text-center">All alerts have been read.</div>`
+                : unreadList.map(al => `
+                  <div class="border border-slate-200 border-l-4 ${al.type === 'Expired' || al.type === 'Out of stock' ? 'border-l-red-500' : 'border-l-orange-500'} rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${al.type === 'Expired' || al.type === 'Out of stock' ? 'bg-red-50 text-red-700' : 'bg-orange-50 text-orange-700'}">${esc(al.type)}</span>
+                      <div class="text-sm font-bold text-slate-900 mt-1.5">${esc(al.medicine)}</div>
+                      <div class="text-xs text-slate-600 mt-0.5">${esc(al.description)}</div>
+                    </div>
+                    <button data-view-med="${al.medId}" class="text-xs font-semibold text-[#0d9488] hover:underline whitespace-nowrap self-start sm:self-center">View medicine</button>
+                  </div>
+                `).join('')}
+            </div>
+          </div>
+
+          <!-- 10. Card: "Quick actions" (8 buttons) -->
+          <div class="bg-white border border-slate-200 rounded-xl p-4">
+            <h2 class="text-sm font-bold text-slate-900 mb-3">Quick actions</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              ${[
+                { label: 'New sale', tab: 'pos' },
+                { label: 'New return', tab: 'returns' },
+                { label: 'Receive stock', tab: 'purchases', action: 'new-purchase' },
+                { label: 'Adjust stock', tab: 'stock-adjustments' },
+                { label: 'Medicines', tab: 'medicines' },
+                { label: 'Expenses', tab: 'expenses' },
+                { label: 'Sales history', tab: 'sales-history' },
+                { label: 'Alerts', tab: 'alerts' },
+              ].map(q => `
+                <button data-quick-tab="${q.tab}" data-quick-action="${q.action || ''}" class="py-2.5 px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-[#0d9488] hover:text-white hover:border-[#0d9488] text-sm font-medium text-slate-800 transition">
+                  ${q.label}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Bind Welcome header & explanatory notes
+      document.getElementById('dashWelcomeCard').addEventListener('click', () => {
+        openModal('User & shift details', `
+          <div class="space-y-2">
+            <p><strong>User:</strong> ${esc(state.user.name)}</p>
+            <p><strong>Role:</strong> ${esc(state.user.role)}</p>
+            <p><strong>Date:</strong> ${esc(state.currentDateStr)}</p>
+            <p><strong>Current shift:</strong> ${esc(state.user.shift)}</p>
+            <p><strong>Invoices recorded today:</strong> ${m.invoicesToday}</p>
+            <p><strong>Net sales today:</strong> ${fmtSDG(m.netSalesToday)}</p>
+          </div>
+        `);
+      });
+
+      document.getElementById('noteProfit').addEventListener('click', () => {
+        openModal('How gross profit is calculated', `
+          <p><strong>Gross profit = Net sales − Cost of batches sold</strong></p>
+          <p class="mt-2">For this month:</p>
+          <ul class="list-disc pl-5 mt-1 space-y-1">
+            <li>Net sales: <strong>${fmtSDG(m.netSalesMonth)}</strong></li>
+            <li>Batch cost of goods sold: <strong>${fmtSDG(m.netSalesMonth - m.grossProfitMonth)}</strong></li>
+            <li>Gross profit: <strong>${fmtSDG(m.grossProfitMonth)}</strong></li>
+          </ul>
+          <p class="text-xs text-slate-500 mt-2">Tax is never counted as sales or profit.</p>
+        `);
+      });
+
+      document.getElementById('noteSales').addEventListener('click', () => {
+        openModal('What net sales include', `
+          <p>Sales exclude tax and voided invoices, and are reduced by refunds.</p>
+          <p class="mt-2">Completed invoices this month: <strong>${m.monthSales.length}</strong></p>
+          <p>Refunds deducted this month: <strong>${fmtSDG(state.returns.reduce((s, r) => s + r.amount, 0))}</strong></p>
+        `);
+      });
+
+      // Bind 6 KPI cards
+      main.querySelectorAll('[data-kpi]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.kpi;
+          const isMonth = id.includes('month');
+          const rows = (isMonth ? m.monthSales : m.todaySales).map(s => {
+            const total = s.items.reduce((a, i) => a + i.qty * i.sellPrice, 0);
+            const profit = s.items.reduce((a, i) => a + i.qty * (i.sellPrice - i.costPrice), 0);
+            return `<tr class="border-t border-slate-100"><td class="py-2 font-medium">${s.id}</td><td class="py-2">${s.date}</td><td class="py-2">${fmtSDG(total)}</td><td class="py-2 text-emerald-700">${fmtSDG(profit)}</td></tr>`;
+          }).join('') || `<tr><td colspan="4" class="py-4 text-center text-slate-400">No invoices</td></tr>`;
+          openModal(btn.querySelector('div').textContent + ' — Details', `
+            <p class="mb-2 text-slate-600">Current figure: <strong class="text-slate-900">${btn.querySelectorAll('div')[1].textContent}</strong></p>
+            <table class="w-full text-xs text-left">
+              <thead><tr class="text-slate-500 uppercase"><th>Invoice</th><th>Date</th><th>Total</th><th>Gross profit</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          `);
+        });
+      });
+
+      // Bind 5 alert cards
+      main.querySelectorAll('[data-alert-nav]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.alertNav;
+          if (key === 'unread') {
+            state.alertsFilterType = 'All types';
+            state.alertsFilterRead = 'Unread only';
+            state.alertsCardFilter = 'unread';
+          } else {
+            state.alertsFilterType = key;
+            state.alertsFilterRead = 'Read and unread';
+            state.alertsCardFilter = key;
+          }
+          switchTab('alerts');
+        });
+      });
+
+      // Bind Best seller tabs & rows
+      main.querySelectorAll('[data-bs-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.bestSellerTab = btn.dataset.bsTab;
+          renderApp();
+        });
+      });
+      main.querySelectorAll('[data-bs-item]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const name = btn.dataset.bsItem;
+          const item = bestSellers.find(b => b.name === name);
+          openModal('Best seller breakdown', `
+            <p><strong>Medicine:</strong> ${esc(name)}</p>
+            <p><strong>Period:</strong> ${state.bestSellerTab === 'today' ? 'Today' : 'This month'}</p>
+            <p><strong>Quantity sold:</strong> ${item ? item.qty : 0}</p>
+            <p><strong>Total sales amount:</strong> ${item ? fmtSDG(item.amount) : fmtSDG(0)}</p>
+          `, [
+            { label: 'Close', className: 'px-4 py-2 rounded-lg text-sm bg-slate-200 text-slate-800', onClick: closeModal },
+            { label: 'Open Medicines', onClick: () => { closeModal(); switchTab('medicines'); } }
+          ]);
+        });
+      });
+
+      // Bind This month profit rows
+      main.querySelectorAll('[data-profit-row]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.dataset.profitRow;
+          const titles = {
+            'net-sales': ['Net sales breakdown', `Total net sales this month: <strong>${fmtSDG(m.netSalesMonth)}</strong> across ${m.monthSales.length} invoices.`],
+            'gross-profit': ['Gross profit breakdown', `Net sales minus batch costs: <strong>${fmtSDG(m.grossProfitMonth)}</strong>.`],
+            'write-offs': ['Stock write-offs', `Total value removed in Stock Adjustments this month: <strong>${fmtSDG(m.writeOffsMonth)}</strong>.`],
+            'expenses': ['Operating expenses', `Total recorded expenses this month: <strong>${fmtSDG(m.expensesMonth)}</strong> (${state.expenses.length} entries).`],
+            'net-profit': ['Net profit calculation', `${fmtSDG(m.grossProfitMonth)} − ${fmtSDG(m.writeOffsMonth)} − ${fmtSDG(m.expensesMonth)} = <strong>${fmtSDG(m.netProfitMonth)}</strong>.`],
+          };
+          const [t, body] = titles[k];
+          openModal(t, `<p>${body}</p>`);
+        });
+      });
+
+      // Bind Stock value rows
+      main.querySelectorAll('[data-stock-row]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const type = btn.dataset.stockRow;
+          const list = state.medicines.filter(x => type === 'expired' ? x.status === 'expired' : x.status !== 'expired');
+          openModal(type === 'expired' ? 'Expired stock not yet written off' : 'Sellable stock (at cost)', `
+            <table class="w-full text-xs text-left">
+              <thead><tr class="text-slate-500 uppercase"><th>Medicine</th><th>Stock</th><th>Cost/Unit</th><th>Total</th></tr></thead>
+              <tbody>${list.map(x => `<tr class="border-t border-slate-100"><td class="py-2 font-medium">${esc(x.name)} ${esc(x.strength)}</td><td class="py-2">${x.stock} ${esc(x.unit)}</td><td class="py-2">${fmtSDG(x.costPrice)}</td><td class="py-2 font-semibold">${fmtSDG(x.stock * x.costPrice)}</td></tr>`).join('')}</tbody>
+            </table>
+          `);
+        });
+      });
+      document.getElementById('dashWriteOffLink').addEventListener('click', () => switchTab('stock-adjustments'));
+      document.getElementById('dashViewAllAlerts').addEventListener('click', () => switchTab('alerts'));
+      main.querySelectorAll('[data-view-med]').forEach(b => b.addEventListener('click', () => switchTab('medicines')));
+      main.querySelectorAll('[data-quick-tab]').forEach(b => {
+        b.addEventListener('click', () => {
+          const tab = b.dataset.quickTab;
+          switchTab(tab);
+          if (b.dataset.quickAction === 'new-purchase') {
+            setTimeout(() => openNewPurchaseModal(), 50);
+          }
+        });
+      });
+
+      // Build Chart.js 7-day bar chart
+      const chartLabels = ['13 Dec', '14 Dec', '15 Dec', '16 Dec', '17 Dec', '18 Dec', '19 Dec'];
+      const chartValues = [0, 0, 11000, 0, 13000, 0, m.netSalesToday];
+      const ctx = document.getElementById('dashSalesChart');
+      const chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: chartLabels,
+          datasets: [{
+            label: 'Net sales (SDG)',
+            data: chartValues,
+            backgroundColor: '#0d9488',
+            hoverBackgroundColor: '#065f4e',
+            borderRadius: 6,
+            maxBarThickness: 44,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (evt, elems) => {
+            if (elems.length > 0) {
+              const i = elems[0].index;
+              openModal(`Sales on ${chartLabels[i]} 2026`, `
+                <p><strong>Date:</strong> ${chartLabels[i]} 2026</p>
+                <p><strong>Net sales:</strong> ${fmtSDG(chartValues[i])}</p>
+                <p class="text-xs text-slate-500 mt-1">Excludes tax and voided invoices; reduced by refunds.</p>
+              `);
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (c) => `Net sales: ${fmtSDG(c.parsed.y)}`
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: { color: '#f1f5f9' },
+              ticks: { callback: v => v.toLocaleString() }
+            },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+      activeCharts.push(chart);
+
+      document.getElementById('chartDetailsBtn').addEventListener('click', () => {
+        openModal('Net sales, last 7 days', `
+          <table class="w-full text-xs text-left">
+            <thead><tr class="text-slate-500 uppercase"><th>Date</th><th>Net sales</th></tr></thead>
+            <tbody>${chartLabels.map((l, i) => `<tr class="border-t border-slate-100"><td class="py-2 font-medium">${l} 2026</td><td class="py-2 font-semibold">${fmtSDG(chartValues[i])}</td></tr>`).join('')}</tbody>
+          </table>
+        `);
+      });
+    }
+
+    // =========================================================================
+    // TAB 6: STOCK ADJUSTMENTS (Exact match to IMG_2560.png)
+    // =========================================================================
+    function renderStockAdjustments(main) {
+      const removedList = state.stockAdjustments.filter(a => a.direction === 'removed');
+      const addedList = state.stockAdjustments.filter(a => a.direction === 'added');
+      const removedVal = removedList.reduce((s, a) => s + a.value, 0);
+      const addedVal = addedList.reduce((s, a) => s + a.value, 0);
+      const expiredWaiting = state.medicines.filter(m => m.status === 'expired').length;
+
+      const filtered = state.stockAdjustments.filter(a => {
+        const q = state.stockAdjSearch.trim().toLowerCase();
+        if (q && !`${a.medicine} ${a.detail} ${a.batchInfo}`.toLowerCase().includes(q)) return false;
+        if (state.stockAdjReason !== 'All reasons' && a.reason !== state.stockAdjReason) return false;
+        if (state.stockAdjDirection === 'Removed only' && a.direction !== 'removed') return false;
+        if (state.stockAdjDirection === 'Added only' && a.direction !== 'added') return false;
+        return true;
+      });
+
+      main.innerHTML = `
+        <div class="space-y-4">
+          <div>
+            <h1 class="text-2xl font-bold text-slate-900">Stock Adjustments</h1>
+            <p class="text-sm text-slate-500">Every manual change recorded in the stock ledger.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="saWriteOffBtn" class="inline-flex items-center gap-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 px-4 py-2 rounded-lg text-sm font-semibold">
+              Write off expired stock
+              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-red-600 text-white text-xs font-bold">${expiredWaiting}</span>
+            </button>
+            <button id="saNewBtn" class="bg-[#0d9488] hover:bg-[#0f766e] text-white px-4 py-2 rounded-lg text-sm font-semibold">+ New adjustment</button>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            ${['Today','Yesterday','This month','All time','Custom'].map(p => `
+              <button data-sa-period="${p}" class="px-3.5 py-1.5 rounded-lg text-sm font-medium border ${state.stockAdjPeriod === p ? 'bg-[#0d9488] text-white border-[#0d9488]' : 'bg-white text-slate-700 border-slate-200 hover:border-teal-500'}">${p}</button>
+            `).join('')}
+          </div>
+
+          <div class="grid grid-cols-2 gap-3.5">
+            <button data-sa-card="all" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+              <div class="text-xs font-medium text-slate-500">Adjustments</div>
+              <div class="text-2xl font-bold mt-1.5 text-slate-900">${state.stockAdjustments.length}</div>
+            </button>
+            <button data-sa-card="removed" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+              <div class="text-xs font-medium text-slate-500">Stock removed</div>
+              <div class="text-2xl font-bold mt-1.5 text-slate-900">${removedList.length}</div>
+              <div class="text-xs text-slate-500 mt-1">Value ${fmtSDG(removedVal)}</div>
+            </button>
+            <button data-sa-card="added" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+              <div class="text-xs font-medium text-slate-500">Stock added</div>
+              <div class="text-2xl font-bold mt-1.5 text-slate-900">${addedList.length}</div>
+              <div class="text-xs text-slate-500 mt-1">Value ${fmtSDG(addedVal)}</div>
+            </button>
+            <button data-sa-card="expired" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+              <div class="text-xs font-medium text-slate-500">Expired batches waiting</div>
+              <div class="text-2xl font-bold mt-1.5 text-slate-900">${expiredWaiting}</div>
+              <div class="text-xs text-slate-500 mt-1">Still counted as stock</div>
+            </button>
+          </div>
+
+          <div class="space-y-2.5">
+            <input id="saSearch" type="text" value="${esc(state.stockAdjSearch)}" placeholder="Search medicine or batch..." class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-teal-600" />
+            <select id="saReason" class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm">
+              ${['All reasons','Expired write-off','Damaged','Stock count correction'].map(r => `<option ${state.stockAdjReason === r ? 'selected' : ''}>${r}</option>`).join('')}
+            </select>
+            <select id="saDirection" class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm">
+              ${['Added and removed','Removed only','Added only'].map(d => `<option ${state.stockAdjDirection === d ? 'selected' : ''}>${d}</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div class="table-scroll overflow-x-auto">
+              <table class="w-full text-left text-sm min-w-[600px]">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-3">Date and time</th>
+                    <th class="px-4 py-3">Medicine</th>
+                    <th class="px-4 py-3">Batch</th>
+                    <th class="px-4 py-3">Reason</th>
+                    <th class="px-4 py-3 text-right">Value</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.length === 0 ? `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">No adjustments match filters.</td></tr>` :
+                  filtered.map(a => `
+                    <tr data-sa-row="${a.id}" class="hover:bg-teal-50/40 cursor-pointer transition">
+                      <td class="px-4 py-3">
+                        <div class="font-semibold text-slate-900">${esc(a.date)}</div>
+                        <div class="text-xs text-slate-500">${esc(a.user)} · ${esc(a.shift)}</div>
+                      </td>
+                      <td class="px-4 py-3">
+                        <div class="font-semibold text-slate-900">${esc(a.medicine)}</div>
+                        <div class="text-xs text-slate-500">${esc(a.detail)}</div>
+                      </td>
+                      <td class="px-4 py-3">
+                        <div class="font-semibold text-slate-900">${a.qty}</div>
+                        <div class="text-xs text-slate-500">${esc(a.batchInfo)}</div>
+                      </td>
+                      <td class="px-4 py-3 text-xs font-medium text-slate-700">${esc(a.reason)}</td>
+                      <td class="px-4 py-3 text-right font-semibold">${fmtSDG(a.value)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+
+      main.querySelectorAll('[data-sa-period]').forEach(b => b.addEventListener('click', () => { state.stockAdjPeriod = b.dataset.saPeriod; renderApp(); }));
+      document.getElementById('saSearch').addEventListener('input', e => { state.stockAdjSearch = e.target.value; renderApp(); });
+      document.getElementById('saReason').addEventListener('change', e => { state.stockAdjReason = e.target.value; renderApp(); });
+      document.getElementById('saDirection').addEventListener('change', e => { state.stockAdjDirection = e.target.value; renderApp(); });
+
+      main.querySelectorAll('[data-sa-card]').forEach(b => b.addEventListener('click', () => {
+        const k = b.dataset.saCard;
+        if (k === 'removed') state.stockAdjDirection = 'Removed only';
+        else if (k === 'added') state.stockAdjDirection = 'Added only';
+        else state.stockAdjDirection = 'Added and removed';
+        renderApp();
+      }));
+
+      main.querySelectorAll('[data-sa-row]').forEach(tr => tr.addEventListener('click', () => {
+        const a = state.stockAdjustments.find(x => x.id === tr.dataset.saRow);
+        openModal(`Adjustment ${a.id}`, `
+          <p><strong>Date:</strong> ${esc(a.date)}</p>
+          <p><strong>Medicine:</strong> ${esc(a.medicine)} (${esc(a.detail)})</p>
+          <p><strong>Quantity ${a.direction}:</strong> ${a.qty}</p>
+          <p><strong>Batch info:</strong> ${esc(a.batchInfo)}</p>
+          <p><strong>Reason:</strong> ${esc(a.reason)}</p>
+          <p><strong>Value:</strong> ${fmtSDG(a.value)}</p>
+        `);
+      }));
+
+      document.getElementById('saWriteOffBtn').addEventListener('click', () => {
+        const expMeds = state.medicines.filter(m => m.status === 'expired');
+        if (expMeds.length === 0) return showToast('No expired batches waiting.');
+        const med = expMeds[0];
+        openModal('Write off expired stock', `
+          <p>Confirm write-off for <strong>${esc(med.name)} ${esc(med.strength)}</strong> (Batch ${esc(med.batch)}, ${med.stock} ${esc(med.unit)})?</p>
+          <p class="text-xs text-slate-500 mt-1">Estimated cost value: ${fmtSDG(med.stock * med.costPrice)}</p>
+        `, [
+          { label: 'Cancel', className: 'px-4 py-2 rounded-lg text-sm bg-slate-200 text-slate-800', onClick: closeModal },
+          { label: 'Confirm write-off', className: 'px-4 py-2 rounded-lg text-sm bg-red-600 text-white hover:bg-red-700', onClick: () => {
+            state.stockAdjustments.unshift({
+              id: 'ADJ-00' + (state.stockAdjustments.length + 1),
+              date: '19 Dec 2026, 16:25', period: 'Today', user: state.user.name, shift: state.user.shift,
+              medicine: med.name, detail: `${med.strength} · ${med.form}`, qty: med.stock, direction: 'removed',
+              reason: 'Expired write-off', batchInfo: `Batch ${med.batch}`, value: med.stock * med.costPrice
+            });
+            med.stock = 0;
+            med.status = 'out';
+            state.alerts = state.alerts.filter(al => !(al.medId === med.id && al.type === 'Expired'));
+            closeModal();
+            showToast('Expired batch written off');
+            renderApp();
+          }}
+        ]);
+      });
+
+      document.getElementById('saNewBtn').addEventListener('click', () => {
+        openModal('New stock adjustment', `
+          <div class="space-y-3">
+            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Medicine</label>
+              <select id="newAdjMed" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                ${state.medicines.map(m => `<option value="${m.id}">${esc(m.name)} ${esc(m.strength)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="block text-xs font-semibold text-slate-600 mb-1">Direction</label>
+                <select id="newAdjDir" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"><option value="removed">Remove stock</option><option value="added">Add stock</option></select>
+              </div>
+              <div><label class="block text-xs font-semibold text-slate-600 mb-1">Quantity</label>
+                <input id="newAdjQty" type="number" min="1" value="1" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+              </div>
+            </div>
+            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Reason</label>
+              <select id="newAdjReason" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"><option>Damaged</option><option>Expired write-off</option><option>Stock count correction</option></select>
+            </div>
+          </div>
+        `, [
+          { label: 'Cancel', className: 'px-4 py-2 rounded-lg text-sm bg-slate-200 text-slate-800', onClick: closeModal },
+          { label: 'Save adjustment', onClick: () => {
+            const med = state.medicines.find(x => x.id === document.getElementById('newAdjMed').value);
+            const dir = document.getElementById('newAdjDir').value;
+            const qty = Math.max(1, parseInt(document.getElementById('newAdjQty').value, 10) || 1);
+            const reason = document.getElementById('newAdjReason').value;
+            state.stockAdjustments.unshift({
+              id: 'ADJ-00' + (state.stockAdjustments.length + 1),
+              date: '19 Dec 2026, 16:25', period: 'Today', user: state.user.name, shift: state.user.shift,
+              medicine: med.name, detail: `${med.strength} · ${med.form}`, qty, direction: dir,
+              reason, batchInfo: `Batch ${med.batch}`, value: qty * med.costPrice
+            });
+            med.stock = dir === 'added' ? med.stock + qty : Math.max(0, med.stock - qty);
+            closeModal();
+            showToast('Stock adjustment recorded');
+            renderApp();
+          }}
+        ]);
+      });
+    }
+
+    // =========================================================================
+    // TAB 7: ALERTS (Exact match to IMG_2561.png)
+    // =========================================================================
+    function renderAlerts(main) {
+      const m = computeMetrics();
+      const filtered = state.alerts.filter(al => {
+        if (state.alertsFilterType !== 'All types' && al.type !== state.alertsFilterType) return false;
+        if (state.alertsFilterRead === 'Unread only' && !al.unread) return false;
+        if (state.alertsFilterRead === 'Read only' && al.unread) return false;
+        return true;
+      });
+
+      main.innerHTML = `
+        <div class="space-y-4">
+          <div>
+            <h1 class="text-2xl font-bold text-slate-900">Alerts</h1>
+            <p class="text-sm text-slate-500">Stock that needs attention, calculated live.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="alWhatsAppBtn" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 px-4 py-2 rounded-lg text-sm font-semibold">Send via WhatsApp</button>
+            <button id="alMarkAllBtn" class="bg-[#0d9488] hover:bg-[#0f766e] text-white px-4 py-2 rounded-lg text-sm font-semibold">Mark all as read</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            ${[
+              { k: 'total', label: 'Total alerts', val: state.alerts.length, color: 'text-slate-900', type: 'All types', read: 'Read and unread' },
+              { k: 'unread', label: 'Unread', val: m.unreadCount, color: 'text-slate-900', type: 'All types', read: 'Unread only' },
+              { k: 'Expired', label: 'Expired', val: m.expiredCount, color: 'text-red-600', type: 'Expired', read: 'Read and unread' },
+              { k: 'Out of stock', label: 'Out of stock', val: m.outOfStockCount, color: 'text-red-600', type: 'Out of stock', read: 'Read and unread' },
+              { k: 'Low stock', label: 'Low stock', val: m.lowStockCount, color: 'text-amber-600', type: 'Low stock', read: 'Read and unread' },
+              { k: 'Expiring soon (60 days)', label: 'Expiring soon (60 days)', val: m.expiringCount, color: 'text-orange-600', type: 'Expiring soon (60 days)', read: 'Read and unread' },
+            ].map(c => `
+              <button data-al-card="${c.k}" data-type="${c.type}" data-read="${c.read}" class="text-left bg-white rounded-xl p-4 card-interactive border-2 ${state.alertsCardFilter === c.k ? 'border-[#0d9488]' : 'border-slate-200'}">
+                <div class="text-xs font-medium text-slate-500">${c.label}</div>
+                <div class="text-2xl font-bold mt-1.5 ${c.color}">${c.val}</div>
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="space-y-2.5">
+            <select id="alTypeSel" class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm">
+              ${['All types','Expired','Out of stock','Low stock','Expiring soon (60 days)'].map(t => `<option ${state.alertsFilterType === t ? 'selected' : ''}>${t}</option>`).join('')}
+            </select>
+            <select id="alReadSel" class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm">
+              ${['Read and unread','Unread only','Read only'].map(r => `<option ${state.alertsFilterRead === r ? 'selected' : ''}>${r}</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="space-y-3">
+            ${filtered.length === 0 ? `<div class="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-400">No alerts match the selected filter.</div>` :
+            filtered.map(al => {
+              const isDanger = al.type === 'Expired' || al.type === 'Out of stock';
+              return `
+                <div class="bg-white border border-slate-200 border-l-4 ${isDanger ? 'border-l-red-500' : 'border-l-orange-500'} rounded-xl p-4 space-y-1.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full ${isDanger ? 'bg-red-50 text-red-700' : 'bg-orange-50 text-orange-700'}">${esc(al.type)}</span>
+                    <div class="flex items-center gap-3 text-xs font-semibold">
+                      ${al.unread ? `<button data-mark-read="${al.id}" class="text-slate-600 hover:underline">Mark read</button>` : ''}
+                      <button data-al-view-med="${al.medId}" class="text-[#0d9488] hover:underline">View medicine</button>
+                      ${al.type === 'Expired' ? `<button data-al-writeoff="${al.medId}" class="text-red-600 hover:underline">Write off</button>` : ''}
+                    </div>
+                  </div>
+                  <div class="text-base font-bold text-slate-900">${esc(al.medicine)}</div>
+                  <div class="text-sm text-slate-700">${esc(al.description)}</div>
+                  <div class="text-xs text-slate-400 pt-1">${esc(al.meta)}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      main.querySelectorAll('[data-al-card]').forEach(b => b.addEventListener('click', () => {
+        state.alertsCardFilter = b.dataset.alCard;
+        state.alertsFilterType = b.dataset.type;
+        state.alertsFilterRead = b.dataset.read;
+        renderApp();
+      }));
+      document.getElementById('alTypeSel').addEventListener('change', e => { state.alertsFilterType = e.target.value; renderApp(); });
+      document.getElementById('alReadSel').addEventListener('change', e => { state.alertsFilterRead = e.target.value; renderApp(); });
+      document.getElementById('alMarkAllBtn').addEventListener('click', () => {
+        state.alerts.forEach(a => { a.unread = false; a.meta = a.meta.replace('unread', `read by ${state.user.name}`); });
+        showToast('All alerts marked as read');
+        renderApp();
+      });
+      document.getElementById('alWhatsAppBtn').addEventListener('click', () => {
+        const text = state.alerts.map(a => `[${a.type}] ${a.medicine} — ${a.description}`).join('\n');
+        openModal('Share alerts via WhatsApp', `<textarea readonly class="w-full h-36 border border-slate-200 rounded-lg p-3 text-xs font-mono bg-slate-50">${esc(text)}</textarea>`, [
+          { label: 'Close', className: 'px-4 py-2 rounded-lg text-sm bg-slate-200 text-slate-800', onClick: closeModal },
+          { label: 'Copy message', onClick: () => {
+            try { navigator.clipboard.writeText(text); } catch (e) {}
+            showToast('Alert summary copied');
+            closeModal();
+          }}
+        ]);
+      });
+      main.querySelectorAll('[data-mark-read]').forEach(b => b.addEventListener('click', () => {
+        const al = state.alerts.find(a => a.id === b.dataset.markRead);
+        if (al) { al.unread = false; al.meta = `Read just now by ${state.user.name}`; }
+        renderApp();
+      }));
+      main.querySelectorAll('[data-al-view-med]').forEach(b => b.addEventListener('click', () => switchTab('medicines')));
+      main.querySelectorAll('[data-al-writeoff]').forEach(b => b.addEventListener('click', () => switchTab('stock-adjustments')));
+    }
+
+    // =========================================================================
+    // TAB 8: PURCHASES (Exact match to IMG_2562–IMG_2565)
+    // =========================================================================
+    function openNewPurchaseModal() {
+      openModal('New purchase', `
+        <div class="space-y-3">
+          <div><label class="block text-xs font-semibold text-slate-600 mb-1">Supplier</label>
+            <select id="npSupplier" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+              ${state.suppliers.map(s => `<option>${esc(s.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Supplier invoice</label><input id="npInv" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="-"></div>
+            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Total (SDG)</label><input id="npTotal" type="number" min="0" value="15000" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Payment</label><select id="npPay" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"><option>Cash</option><option>Bank</option></select></div>
+            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Status</label><select id="npStatus" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"><option>Draft</option><option>Received</option></select></div>
+          </div>
+        </div>
+      `, [
+        { label: 'Cancel', className: 'px-4 py-2 rounded-lg text-sm bg-slate-200 text-slate-800', onClick: closeModal },
+        { label: 'Create purchase', onClick: () => {
+          const nextNum = 'PUR-' + String(state.purchases.length + 1).padStart(6, '0');
+          state.purchases.unshift({
+            number: nextNum,
+            date: '19 Dec 2026',
+            isoDate: '2026-12-19',
+            supplier: document.getElementById('npSupplier').value,
+            supplierInvoice: document.getElementById('npInv').value.trim() || '-',
+            lines: 1,
+            total: Number(document.getElementById('npTotal').value) || 0,
+            payment: document.getElementById('npPay').value,
+            status: document.getElementById('npStatus').value,
+          });
+          closeModal();
+          showToast(`Purchase ${nextNum} created`);
+          renderApp();
+        }}
+      ]);
+    }
+
+    function renderPurchases(main) {
+      const draftsCount = state.purchases.filter(p => p.status === 'Draft').length;
+      const receivedMonth = state.purchases.filter(p => p.status === 'Received' && p.isoDate.startsWith('2026-12'));
+      const spentMonth = receivedMonth.reduce((s, p) => s + p.total, 0);
+
+      const filtered = state.purchases.filter(p => {
+        const q = state.purchaseSearch.trim().toLowerCase();
+        if (q && !`${p.number} ${p.supplier} ${p.supplierInvoice}`.toLowerCase().includes(q)) return false;
+        if (state.purchaseStatus !== 'All statuses' && p.status !== state.purchaseStatus) return false;
+        if (state.purchaseSupplier !== 'All suppliers' && p.supplier !== state.purchaseSupplier) return false;
+        if (state.purchaseFrom && p.isoDate < state.purchaseFrom) return false;
+        if (state.purchaseTo && p.isoDate > state.purchaseTo) return false;
+        return true;
+      });
+
+      main.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-bold text-slate-900">Purchases</h1>
+              <p class="text-sm text-slate-500">Stock bought from suppliers.</p>
+            </div>
+            <button id="purNewBtn" class="bg-[#0d9488] hover:bg-[#0f766e] text-white px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap">+ New purchase</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <button data-pur-kpi="Draft" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+              <div class="text-xs font-medium text-slate-500">Drafts waiting to be received</div>
+              <div class="text-2xl font-bold mt-1.5 text-slate-900">${draftsCount}</div>
+            </button>
+            <button data-pur-kpi="Received" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+              <div class="text-xs font-medium text-slate-500">Received this month</div>
+              <div class="text-2xl font-bold mt-1.5 text-slate-900">${receivedMonth.length}</div>
+            </button>
+            <button data-pur-kpi="All statuses" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+              <div class="text-xs font-medium text-slate-500">Spent this month</div>
+              <div class="text-2xl font-bold mt-1.5 text-slate-900">${fmtSDG(spentMonth)}</div>
+            </button>
+          </div>
+
+          <div class="space-y-2.5">
+            <input id="purSearch" type="text" value="${esc(state.purchaseSearch)}" placeholder="Search number, supplier or invoice..." class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <select id="purStatus" class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm">
+                ${['All statuses','Draft','Received'].map(s => `<option ${state.purchaseStatus === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+              <select id="purSupplier" class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm">
+                <option>All suppliers</option>
+                ${state.suppliers.map(s => `<option ${state.purchaseSupplier === s.name ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div><label class="block text-xs text-slate-500 mb-1">From</label><input id="purFrom" type="date" value="${esc(state.purchaseFrom)}" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm"></div>
+              <div><label class="block text-xs text-slate-500 mb-1">To</label><input id="purTo" type="date" value="${esc(state.purchaseTo)}" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm"></div>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div class="table-scroll overflow-x-auto">
+              <table class="w-full text-left text-sm min-w-[820px]">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-3">Number</th>
+                    <th class="px-4 py-3">Invoice Date</th>
+                    <th class="px-4 py-3">Supplier</th>
+                    <th class="px-4 py-3">Supplier Invoice</th>
+                    <th class="px-4 py-3">Lines</th>
+                    <th class="px-4 py-3">Total</th>
+                    <th class="px-4 py-3">Payment</th>
+                    <th class="px-4 py-3">Status</th>
+                    <th class="px-4 py-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.map(p => `
+                    <tr class="hover:bg-teal-50/40 transition">
+                      <td class="px-4 py-3 font-semibold text-slate-900">${esc(p.number)}</td>
+                      <td class="px-4 py-3">${esc(p.date)}</td>
+                      <td class="px-4 py-3">${esc(p.supplier)}</td>
+                      <td class="px-4 py-3 text-slate-500">${esc(p.supplierInvoice)}</td>
+                      <td class="px-4 py-3">${p.lines}</td>
+                      <td class="px-4 py-3 font-semibold">${fmtSDG(p.total)}</td>
+                      <td class="px-4 py-3">${esc(p.payment)}</td>
+                      <td class="px-4 py-3"><span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${p.status === 'Draft' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${esc(p.status)}</span></td>
+                      <td class="px-4 py-3"><button data-pur-view="${p.number}" class="text-xs font-semibold text-[#0d9488] hover:underline">View</button></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+              <span>Page 1 of 1 · ${filtered.length} purchases</span>
+              <div class="flex gap-2">
+                <button disabled class="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-400">Previous</button>
+                <button disabled class="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-400">Next</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('purNewBtn').addEventListener('click', openNewPurchaseModal);
+      main.querySelectorAll('[data-pur-kpi]').forEach(b => b.addEventListener('click', () => { state.purchaseStatus = b.dataset.purKpi; renderApp(); }));
+      document.getElementById('purSearch').addEventListener('input', e => { state.purchaseSearch = e.target.value; renderApp(); });
+      document.getElementById('purStatus').addEventListener('change', e => { state.purchaseStatus = e.target.value; renderApp(); });
+      document.getElementById('purSupplier').addEventListener('change', e => { state.purchaseSupplier = e.target.value; renderApp(); });
+      document.getElementById('purFrom').addEventListener('change', e => { state.purchaseFrom = e.target.value; renderApp(); });
+      document.getElementById('purTo').addEventListener('change', e => { state.purchaseTo = e.target.value; renderApp(); });
+      main.querySelectorAll('[data-pur-view]').forEach(b => b.addEventListener('click', () => {
+        const p = state.purchases.find(x => x.number === b.dataset.purView);
+        const btns = [{ label: 'Close', className: 'px-4 py-2 rounded-lg text-sm bg-slate-200 text-slate-800', onClick: closeModal }];
+        if (p.status === 'Draft') {
+          btns.push({ label: 'Mark as Received', onClick: () => { p.status = 'Received'; closeModal(); showToast(`${p.number} received`); renderApp(); } });
+        }
+        openModal(`Purchase ${p.number}`, `
+          <p><strong>Invoice date:</strong> ${esc(p.date)}</p>
+          <p><strong>Supplier:</strong> ${esc(p.supplier)}</p>
+          <p><strong>Supplier invoice:</strong> ${esc(p.supplierInvoice)}</p>
+          <p><strong>Lines:</strong> ${p.lines}</p>
+          <p><strong>Total:</strong> ${fmtSDG(p.total)}</p>
+          <p><strong>Payment:</strong> ${esc(p.payment)}</p>
+          <p><strong>Status:</strong> ${esc(p.status)}</p>
+        `, btns);
+      }));
+    }
+
+    // =========================================================================
+    // TAB 9: SUPPLIERS (Exact match to IMG_2566.png)
+    // =========================================================================
+    function renderSuppliers(main) {
+      const filtered = state.suppliers.filter(s => {
+        const q = state.supplierSearch.trim().toLowerCase();
+        if (q && !`${s.name} ${s.contact} ${s.phone}`.toLowerCase().includes(q)) return false;
+        if (state.supplierStatus !== 'All' && s.status !== state.supplierStatus) return false;
+        return true;
+      });
+
+      main.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-bold text-slate-900">Suppliers</h1>
+              <p class="text-sm text-slate-500">The companies you buy stock from.</p>
+            </div>
+            <button id="supAddBtn" class="bg-[#0d9488] hover:bg-[#0f766e] text-white px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap">+ Add supplier</button>
+          </div>
+
+          <input id="supSearch" type="text" value="${esc(state.supplierSearch)}" placeholder="Search by name, contact or phone..." class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm">
+          <select id="supStatus" class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm">
+            ${['Active','Inactive','All'].map(st => `<option ${state.supplierStatus === st ? 'selected' : ''}>${st}</option>`).join('')}
+          </select>
+
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div class="table-scroll overflow-x-auto">
+              <table class="w-full text-left text-sm min-w-[520px]">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-3">Supplier</th>
+                    <th class="px-4 py-3">Contact Person</th>
+                    <th class="px-4 py-3">Phone</th>
+                    <th class="px-4 py-3">Address</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.map(s => `
+                    <tr data-sup-row="${s.id}" class="hover:bg-teal-50/40 cursor-pointer transition">
+                      <td class="px-4 py-3 font-semibold text-slate-900">${esc(s.name)}</td>
+                      <td class="px-4 py-3">${esc(s.contact)}</td>
+                      <td class="px-4 py-3">${esc(s.phone)}</td>
+                      <td class="px-4 py-3">${esc(s.address)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+              <span>Page 1 of 1 · ${filtered.length} suppliers</span>
+              <div class="flex gap-2">
+                <button disabled class="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-400">Previous</button>
+                <button disabled class="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-400">Next</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('supSearch').addEventListener('input', e => { state.supplierSearch = e.target.value; renderApp(); });
+      document.getElementById('supStatus').addEventListener('change', e => { state.supplierStatus = e.target.value; renderApp(); });
+      main.querySelectorAll('[data-sup-row]').forEach(tr => tr.addEventListener('click', () => {
+        const s = state.suppliers.find(x => x.id === tr.dataset.supRow);
+        const supPurchases = state.purchases.filter(p => p.supplier === s.name);
+        openModal(`Supplier: ${s.name}`, `
+          <p><strong>Contact person:</strong> ${esc(s.contact)}</p>
+          <p><strong>Phone:</strong> ${esc(s.phone)}</p>
+          <p><strong>Address:</strong> ${esc(s.address)}</p>
+          <p class="mt-2"><strong>Recorded purchases:</strong> ${supPurchases.length}</p>
+        `);
+      }));
+      document.getElementById('supAddBtn').addEventListener('click', () => {
+        openModal('Add supplier', `
+          <div class="space-y-2.5">
+            <input id="nsName" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Supplier name">
+            <input id="nsContact" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Contact person">
+            <input id="nsPhone" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Phone">
+            <input id="nsAddr" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Address">
+          </div>
+        `, [
+          { label: 'Cancel', className: 'px-4 py-2 rounded-lg text-sm bg-slate-200 text-slate-800', onClick: closeModal },
+          { label: 'Save supplier', onClick: () => {
+            const name = document.getElementById('nsName').value.trim();
+            if (!name) return;
+            state.suppliers.push({ id: 'sup-' + Date.now(), name, contact: document.getElementById('nsContact').value.trim() || '-', phone: document.getElementById('nsPhone').value.trim() || '-', address: document.getElementById('nsAddr').value.trim() || '-', status: 'Active' });
+            closeModal(); showToast('Supplier added'); renderApp();
+          }}
+        ]);
+      });
+    }
+
+    // =========================================================================
+    // TAB 10: PRICE CATALOGUE (Exact match to IMG_2567.png)
+    // =========================================================================
+    function renderPriceCatalogue(main) {
+      const filtered = state.catalogueItems.filter(it => {
+        const q = state.catalogueSearch.trim().toLowerCase();
+        if (q && !it.name.toLowerCase().includes(q)) return false;
+        if (state.catalogueSupplier !== 'All suppliers' && it.supplier !== state.catalogueSupplier) return false;
+        if (state.catalogueLinked === 'Linked only' && !it.linked) return false;
+        if (state.catalogueLinked === 'Not linked' && it.linked) return false;
+        return true;
+      });
+      if (state.catalogueSort === 'Sort: Name') filtered.sort((a, b) => a.name.localeCompare(b.name));
+      else if (state.catalogueSort === 'Sort: Price') filtered.sort((a, b) => a.price - b.price);
+
+      main.innerHTML = `
+        <div class="space-y-4">
+          <div>
+            <h1 class="text-2xl font-bold text-slate-900">Price Catalogue</h1>
+            <p class="text-sm text-slate-500">What each supplier charges, compared across suppliers. Nothing here changes your stock.</p>
+          </div>
+
+          <div class="flex flex-wrap gap-2.5">
+            <button id="pcReviewBtn" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 px-4 py-2 rounded-lg text-sm font-semibold">Review selling prices</button>
+            <button id="pcImportBtn" class="bg-[#0d9488] hover:bg-[#0f766e] text-white px-4 py-2 rounded-lg text-sm font-semibold">Import a price list</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3.5">
+            <div class="bg-white border border-slate-200 rounded-xl p-4 card-interactive" id="pcCardAll">
+              <div class="text-xs font-medium text-slate-500">Supplier items</div>
+              <div class="text-2xl font-bold mt-1.5 text-slate-900">${state.catalogueTotalCount}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-4 card-interactive" id="pcCardLinked">
+              <div class="text-xs font-medium text-slate-500">Linked to a medicine</div>
+              <div class="text-2xl font-bold mt-1.5 text-emerald-600">${state.catalogueLinkedCount}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-4 card-interactive" id="pcCardNotLinked">
+              <div class="text-xs font-medium text-slate-500">Not in catalogue</div>
+              <div class="text-2xl font-bold mt-1.5 text-indigo-600">${state.catalogueTotalCount - state.catalogueLinkedCount}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-4 card-interactive" id="pcCardOld">
+              <div class="text-xs font-medium text-slate-500">Older than 14 days</div>
+              <div class="text-2xl font-bold mt-1.5 text-orange-600">0</div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <input id="pcSearch" type="text" value="${esc(state.catalogueSearch)}" placeholder="Search by name..." class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              <select id="pcSup" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm"><option>All suppliers</option>${state.suppliers.map(s => `<option ${state.catalogueSupplier === s.name ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+              <select id="pcLink" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">${['Linked and not linked','Linked only','Not linked'].map(x => `<option ${state.catalogueLinked === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+              <select id="pcPurch" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm"><option>Purchased or not</option></select>
+              <select id="pcAge" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm"><option>Any age</option></select>
+              <select id="pcChange" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm"><option>Any change</option></select>
+              <select id="pcSort" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">${['Sort: Name','Sort: Price'].map(x => `<option ${state.catalogueSort === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+            </div>
+          </div>
+
+          <button id="pcSelectAll" class="text-sm font-semibold text-[#0d9488] hover:underline">Select all items on this page</button>
+
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div class="table-scroll overflow-x-auto">
+              <table class="w-full text-left text-sm min-w-[600px]">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-3 w-10"></th>
+                    <th class="px-4 py-3">Item</th>
+                    <th class="px-4 py-3">Supplier</th>
+                    <th class="px-4 py-3">Price</th>
+                    <th class="px-4 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.map(it => `
+                    <tr class="hover:bg-teal-50/40 transition">
+                      <td class="px-4 py-3"><input type="checkbox" data-pc-chk="${it.id}" ${state.catalogueSelected.has(it.id) ? 'checked' : ''} class="w-4 h-4 accent-[#0d9488]"></td>
+                      <td class="px-4 py-3 font-semibold text-slate-900">${esc(it.name)}</td>
+                      <td class="px-4 py-3">${esc(it.supplier)}</td>
+                      <td class="px-4 py-3 font-semibold">${fmtSDG(it.price)}</td>
+                      <td class="px-4 py-3">
+                        <button data-pc-toggle="${it.id}" class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${it.linked ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">${it.linked ? 'Linked' : 'Not linked'}</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('pcReviewBtn').addEventListener('click', () => switchTab('price-review'));
+      document.getElementById('pcImportBtn').addEventListener('click', () => {
+        openModal('Import a price list', `<p class="text-sm text-slate-600">Select a supplier CSV/Excel price list to compare supplier prices without changing stock.</p><input type="file" class="mt-3 block w-full text-sm border border-slate-300 rounded-lg p-2">`, [
+          { label: 'Cancel', className: 'px-4 py-2 rounded-lg text-sm bg-slate-200 text-slate-800', onClick: closeModal },
+          { label: 'Import preview', onClick: () => { closeModal(); showToast('Price list imported (preview)'); } }
+        ]);
+      });
+      document.getElementById('pcSearch').addEventListener('input', e => { state.catalogueSearch = e.target.value; renderApp(); });
+      document.getElementById('pcSup').addEventListener('change', e => { state.catalogueSupplier = e.target.value; renderApp(); });
+      document.getElementById('pcLink').addEventListener('change', e => { state.catalogueLinked = e.target.value; renderApp(); });
+      document.getElementById('pcSort').addEventListener('change', e => { state.catalogueSort = e.target.value; renderApp(); });
+      document.getElementById('pcCardAll').addEventListener('click', () => { state.catalogueLinked = 'Linked and not linked'; renderApp(); });
+      document.getElementById('pcCardLinked').addEventListener('click', () => { state.catalogueLinked = 'Linked only'; renderApp(); });
+      document.getElementById('pcCardNotLinked').addEventListener('click', () => { state.catalogueLinked = 'Not linked'; renderApp(); });
+      document.getElementById('pcCardOld').addEventListener('click', () => showToast('No supplier items are older than 14 days'));
+      document.getElementById('pcSelectAll').addEventListener('click', () => {
+        filtered.forEach(it => state.catalogueSelected.add(it.id));
+        showToast(`Selected ${filtered.length} items`);
+        renderApp();
+      });
+      main.querySelectorAll('[data-pc-chk]').forEach(ch => ch.addEventListener('change', e => {
+        if (e.target.checked) state.catalogueSelected.add(e.target.dataset.pcChk);
+        else state.catalogueSelected.delete(e.target.dataset.pcChk);
+      }));
+      main.querySelectorAll('[data-pc-toggle]').forEach(b => b.addEventListener('click', () => {
+        const it = state.catalogueItems.find(x => x.id === b.dataset.pcToggle);
+        if (it) {
+          it.linked = !it.linked;
+          state.catalogueLinkedCount += it.linked ? 1 : -1;
+          renderApp();
+        }
+      }));
+    }
+
+    // =========================================================================
+    // TAB 12: EXPENSES (Exact match to IMG_2569.png)
+    // =========================================================================
+    function renderExpenses(main) {
+      const totalAll = state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const todayTotal = state.expenses.filter(e => e.date === '19 Dec 2026').reduce((s, e) => s + Number(e.amount || 0), 0);
+      const filtered = state.expenses.filter(e => {
+        const q = state.expenseSearch.trim().toLowerCase();
+        if (q && !`${e.description} ${e.number} ${e.category}`.toLowerCase().includes(q)) return false;
+        if (state.expenseCategory !== 'All categories' && e.category !== state.expenseCategory) return false;
+        if (state.expensePayment !== 'All payments' && e.payment !== state.expensePayment) return false;
+        if (state.expenseStatus !== 'All statuses' && e.status !== state.expenseStatus) return false;
+        return true;
+      });
+      const selTotal = filtered.reduce((s, e) => s + Number(e.amount || 0), 0);
+
+      let biggestCat = '—';
+      if (state.expenses.length > 0) {
+        const catTotals = {};
+        state.expenses.forEach(e => catTotals[e.category] = (catTotals[e.category] || 0) + Number(e.amount));
+        biggestCat = Object.entries(catTotals).sort((a, b) => b[1] - a[1])[0][0];
+      }
+
+      main.innerHTML = `
+        <div class="space-y-4">
+          <div>
+            <h1 class="text-2xl font-bold text-slate-900">Expenses</h1>
+            <p class="text-sm text-slate-500">Money the pharmacy spends on running costs.</p>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="expCatsBtn" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 px-4 py-2 rounded-lg text-sm font-semibold">Categories</button>
+            <button id="expExportBtn" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 px-4 py-2 rounded-lg text-sm font-semibold">Export to Excel</button>
+            <button id="expNewBtn" class="bg-[#0d9488] hover:bg-[#0f766e] text-white px-4 py-2 rounded-lg text-sm font-semibold">+ Record expense</button>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            ${['Today','Yesterday','This month','All time','Custom'].map(p => `
+              <button data-exp-period="${p}" class="px-3.5 py-1.5 rounded-lg text-sm font-medium border ${state.expensePeriod === p ? 'bg-[#0d9488] text-white border-[#0d9488]' : 'bg-white text-slate-700 border-slate-200 hover:border-teal-500'}">${p}</button>
+            `).join('')}
+          </div>
+
+          <div class="grid grid-cols-2 gap-3.5">
+            <button id="expCardSel" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+              <div class="text-xs font-medium text-slate-500">Total in this selection</div>
+              <div class="text-2xl font-bold mt-1.5 text-slate-900">${fmtSDG(selTotal)}</div>
+              <div class="text-xs text-slate-500 mt-1">${filtered.length} expenses</div>
+            </button>
+            <button id="expCardToday" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+              <div class="text-xs font-medium text-slate-500">Today</div>
+              <div class="text-2xl font-bold mt-1.5 text-slate-900">${fmtSDG(todayTotal)}</div>
+              <div class="text-xs text-slate-500 mt-1">Not affected by filters</div>
+            </button>
+            <button id="expCardMonth" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+              <div class="text-xs font-medium text-slate-500">This month</div>
+              <div class="text-2xl font-bold mt-1.5 text-slate-900">${fmtSDG(totalAll)}</div>
+              <div class="text-xs text-slate-500 mt-1">Not affected by filters</div>
+            </button>
+            <button id="expCardBig" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+              <div class="text-xs font-medium text-slate-500">Biggest category</div>
+              <div class="text-2xl font-bold mt-1.5 text-slate-900">${esc(biggestCat)}</div>
+            </button>
+          </div>
+
+          <div class="space-y-2">
+            <input id="expSearch" type="text" value="${esc(state.expenseSearch)}" placeholder="Search description, payee or number..." class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select id="expCat" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm"><option>All categories</option>${state.expenseCategories.map(c => `<option ${state.expenseCategory === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+              <select id="expPay" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">${['All payments','Cash','Bank'].map(p => `<option ${state.expensePayment === p ? 'selected' : ''}>${p}</option>`).join('')}</select>
+              <select id="expStat" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">${['All statuses','Paid','Pending'].map(s => `<option ${state.expenseStatus === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div class="table-scroll overflow-x-auto">
+              <table class="w-full text-left text-sm min-w-[680px]">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-3">Date</th>
+                    <th class="px-4 py-3">Number</th>
+                    <th class="px-4 py-3">Description</th>
+                    <th class="px-4 py-3">Category</th>
+                    <th class="px-4 py-3">Payment</th>
+                    <th class="px-4 py-3 text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.length === 0 ? `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-500">No expenses match your filters.</td></tr>` :
+                  filtered.map(e => `
+                    <tr class="hover:bg-teal-50/40">
+                      <td class="px-4 py-3">${esc(e.date)}</td>
+                      <td class="px-4 py-3 font-semibold">${esc(e.number)}</td>
+                      <td class="px-4 py-3">${esc(e.description)}</td>
+                      <td class="px-4 py-3">${esc(e.category)}</td>
+                      <td class="px-4 py-3">${esc(e.payment)}</td>
+                      <td class="px-4 py-3 text-right font-semibold">${fmtSDG(e.amount)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+
+      main.querySelectorAll('[data-exp-period]').forEach(b => b.addEventListener('click', () => { state.expensePeriod = b.dataset.expPeriod; renderApp(); }));
+      document.getElementById('expSearch').addEventListener('input', e => { state.expenseSearch = e.target.value; renderApp(); });
+      document.getElementById('expCat').addEventListener('change', e => { state.expenseCategory = e.target.value; renderApp(); });
+      document.getElementById('expPay').addEventListener('change', e => { state.expensePayment = e.target.value; renderApp(); });
+      document.getElementById('expStat').addEventListener('change', e => { state.expenseStatus = e.target.value; renderApp(); });
+      document.getElementById('expExportBtn').addEventListener('click', () => {
+        exportCSV('expenses.csv', ['Date','Number','Description','Category','Payment','Amount'], filtered.map(e => [e.date, e.number, e.description, e.category, e.payment, e.amount]));
+      });
+      document.getElementById('expCatsBtn').addEventListener('click', () => {
+        openModal('Expense categories', `<div class="flex flex-wrap gap-2">${state.expenseCategories.map(c => `<span class="px-3 py-1 rounded-full bg-slate-100 text-xs font-medium">${esc(c)}</span>`).join('')}</div>`);
+      });
+      document.getElementById('expNewBtn').addEventListener('click', () => {
+        openModal('Record expense', `
+          <div class="space-y-3">
+            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Description</label><input id="neDesc" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="e.g. Electricity bill"></div>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="block text-xs font-semibold text-slate-600 mb-1">Category</label><select id="neCat" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">${state.expenseCategories.map(c => `<option>${esc(c)}</option>`).join('')}</select></div>
+              <div><label class="block text-xs font-semibold text-slate-600 mb-1">Amount (SDG)</label><input id="neAmt" type="number" min="1" value="5000" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></div>
+            </div>
+            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Payment</label><select id="nePay" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"><option>Cash</option><option>Bank</option></select></div>
+          </div>
+        `, [
+          { label: 'Cancel', className: 'px-4 py-2 rounded-lg text-sm bg-slate-200 text-slate-800', onClick: closeModal },
+          { label: 'Save expense', onClick: () => {
+            const desc = document.getElementById('neDesc').value.trim();
+            if (!desc) return;
+            state.expenses.unshift({
+              date: '19 Dec 2026',
+              number: 'EXP-' + String(state.expenses.length + 1).padStart(4, '0'),
+              description: desc,
+              category: document.getElementById('neCat').value,
+              payment: document.getElementById('nePay').value,
+              status: 'Paid',
+              amount: Number(document.getElementById('neAmt').value) || 0
+            });
+            closeModal(); showToast('Expense recorded'); renderApp();
+          }}
+        ]);
+      });
+    }
+
+    // =========================================================================
+    // TAB 13: REPORTS (Exact match to IMG_2570.png)
+    // =========================================================================
+    function renderReports(main) {
+      const m = computeMetrics();
+      const avgMonth = m.monthSales.length ? m.netSalesMonth / m.monthSales.length : 0;
+
+      main.innerHTML = `
+        <div class="space-y-4">
+          <div>
+            <h1 class="text-2xl font-bold text-slate-900">Reports</h1>
+            <p class="text-sm text-slate-500">Sales, stock and profit, calculated the same way everywhere in the system.</p>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            ${['Sales and profit','Products','Inventory and expiry','Expenses','Profit and loss'].map(st => `
+              <button data-rep-sub="${st}" class="px-3.5 py-2 rounded-lg text-sm font-semibold border ${state.reportSubTab === st ? 'bg-[#065f4e] text-white border-[#065f4e]' : 'bg-white text-slate-700 border-slate-200 hover:border-teal-600'}">${st}</button>
+            `).join('')}
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-1 border-t border-slate-200">
+            ${['Today','Yesterday','This week','This month','Last month','This year','Custom'].map(p => `
+              <button data-rep-period="${p}" class="px-3.5 py-1.5 rounded-lg text-sm font-medium border ${state.reportPeriod === p ? 'bg-[#0d9488] text-white border-[#0d9488]' : 'bg-white text-slate-700 border-slate-200 hover:border-teal-500'}">${p}</button>
+            `).join('')}
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <select id="repGran" class="bg-white border border-slate-300 rounded-lg px-3.5 py-2 text-sm">
+              ${['Daily','Weekly','Monthly'].map(g => `<option ${state.reportGranularity === g ? 'selected' : ''}>${g}</option>`).join('')}
+            </select>
+            <select id="repShift" class="bg-white border border-slate-300 rounded-lg px-3.5 py-2 text-sm">
+              ${['All shifts','Morning','Evening'].map(s => `<option ${state.reportShift === s ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+            <button id="repExport" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 px-4 py-2 rounded-lg text-sm font-semibold">Export to Excel</button>
+          </div>
+
+          <div class="text-xs text-slate-500">01 Dec 2026 – 19 Dec 2026 · compared with 12 Nov 2026 – 30 Nov 2026</div>
+
+          <div class="grid grid-cols-2 gap-3.5">
+            <button data-rep-kpi="sales" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+              <div class="text-xs font-medium text-slate-500">Net sales</div>
+              <div class="text-2xl font-bold mt-1.5 text-slate-900">${fmtSDG(m.netSalesMonth)}</div>
+              <div class="text-xs font-semibold text-emerald-700 mt-1">▲ 134% vs previous period</div>
+            </button>
+            <button data-rep-kpi="profit" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+              <div class="text-xs font-medium text-slate-500">Gross profit</div>
+              <div class="text-2xl font-bold mt-1.5 text-emerald-700">${fmtSDG(m.grossProfitMonth)}</div>
+              <div class="text-xs text-slate-400 mt-1">No previous period to compare with</div>
+            </button>
+            <button data-rep-kpi="invoices" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+              <div class="text-xs font-medium text-slate-500">Invoices</div>
+              <div class="text-2xl font-bold mt-1.5 text-slate-900">${m.monthSales.length}</div>
+            </button>
+            <button data-rep-kpi="avg" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+              <div class="text-xs font-medium text-slate-500">Average sale</div>
+              <div class="text-2xl font-bold mt-1.5 text-slate-900">${fmtSDG(avgMonth)}</div>
+            </button>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-4">
+            <h2 class="text-sm font-bold text-slate-900 mb-3">${esc(state.reportSubTab)} trend</h2>
+            <div class="relative h-64"><canvas id="repChart"></canvas></div>
+          </div>
+        </div>
+      `;
+
+      main.querySelectorAll('[data-rep-sub]').forEach(b => b.addEventListener('click', () => { state.reportSubTab = b.dataset.repSub; renderApp(); }));
+      main.querySelectorAll('[data-rep-period]').forEach(b => b.addEventListener('click', () => { state.reportPeriod = b.dataset.repPeriod; renderApp(); }));
+      document.getElementById('repGran').addEventListener('change', e => { state.reportGranularity = e.target.value; renderApp(); });
+      document.getElementById('repShift').addEventListener('change', e => { state.reportShift = e.target.value; renderApp(); });
+      document.getElementById('repExport').addEventListener('click', () => {
+        exportCSV('report_sales_profit.csv', ['Metric','Value'], [
+          ['Net sales', m.netSalesMonth],
+          ['Gross profit', m.grossProfitMonth],
+          ['Invoices', m.monthSales.length],
+          ['Write-offs', m.writeOffsMonth],
+          ['Expenses', m.expensesMonth],
+          ['Net profit', m.netProfitMonth],
+        ]);
+      });
+      main.querySelectorAll('[data-rep-kpi]').forEach(b => b.addEventListener('click', () => {
+        openModal(`${state.reportSubTab} — Detail`, `<p>Synced live with Dashboard, Sales History, Stock Adjustments, and Expenses.</p><p class="mt-1"><strong>Net profit this month:</strong> ${fmtSDG(m.netProfitMonth)}</p>`);
+      }));
+
+      const ctx = document.getElementById('repChart');
+      const chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['15 Dec', '17 Dec', '19 Dec'],
+          datasets: [
+            { label: 'Net sales', data: [11000, 13000, m.netSalesToday], backgroundColor: '#0d9488', borderRadius: 6 },
+            { label: 'Gross profit', data: [9200, 11000, m.grossProfitToday], backgroundColor: '#065f4e', borderRadius: 6 },
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+      activeCharts.push(chart);
+    }
+
+    // =========================================================================
+    // REMAINING INTERACTIVE TABS (Point of Sale, Sales History, Returns, Medicines, Price Review, Users, Settings)
+    // =========================================================================
+    function renderPOS(main) {
+      const q = state.posSearch.trim().toLowerCase();
+      const avail = state.medicines.filter(m => m.stock > 0 && m.status !== 'expired' && (!q || `${m.name} ${m.strength}`.toLowerCase().includes(q)));
+      const cartTotal = state.posCart.reduce((s, c) => s + c.qty * c.sellPrice, 0);
+
+      main.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="lg:col-span-2 space-y-3">
+            <div><h1 class="text-2xl font-bold text-slate-900">Point of Sale</h1><p class="text-sm text-slate-500">Select medicines to build an invoice.</p></div>
+            <input id="posSearch" type="text" value="${esc(state.posSearch)}" placeholder="Search medicine name..." class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${avail.map(m => `
+                <button data-pos-add="${m.id}" class="text-left bg-white border border-slate-200 rounded-xl p-4 card-interactive">
+                  <div class="font-bold text-slate-900">${esc(m.name)} ${esc(m.strength)}</div>
+                  <div class="text-xs text-slate-500">${esc(m.form)} · Stock: ${m.stock} ${esc(m.unit)}</div>
+                  <div class="text-sm font-bold text-[#0d9488] mt-1.5">${fmtSDG(m.sellPrice)}</div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col">
+            <h2 class="text-base font-bold text-slate-900 mb-3">Current cart</h2>
+            <div class="space-y-2 flex-1">
+              ${state.posCart.length === 0 ? `<div class="text-xs text-slate-400 py-8 text-center">Cart is empty. Tap a medicine to add.</div>` :
+              state.posCart.map((c, idx) => `
+                <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2 text-sm">
+                  <div><div class="font-semibold">${esc(c.name)}</div><div class="text-xs text-slate-500">${c.qty} × ${fmtSDG(c.sellPrice)}</div></div>
+                  <button data-pos-rem="${idx}" class="text-xs text-red-600 font-semibold">Remove</button>
+                </div>
+              `).join('')}
+            </div>
+            <div class="pt-3 mt-3 border-t border-slate-200 space-y-2.5">
+              <div class="flex justify-between font-bold text-base"><span>Total</span><span>${fmtSDG(cartTotal)}</span></div>
+              <button id="posCheckout" class="w-full py-2.5 rounded-lg bg-[#0d9488] hover:bg-[#0f766e] text-white font-semibold text-sm disabled:opacity-40" ${state.posCart.length === 0 ? 'disabled' : ''}>Complete sale</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('posSearch').addEventListener('input', e => { state.posSearch = e.target.value; renderApp(); });
+      main.querySelectorAll('[data-pos-add]').forEach(b => b.addEventListener('click', () => {
+        const med = state.medicines.find(x => x.id === b.dataset.posAdd);
+        const existing = state.posCart.find(x => x.medId === med.id);
+        if (existing) existing.qty += 1;
+        else state.posCart.push({ medId: med.id, name: `${med.name} ${med.strength} · ${med.form}`, qty: 1, sellPrice: med.sellPrice, costPrice: med.costPrice });
+        renderApp();
+      }));
+      main.querySelectorAll('[data-pos-rem]').forEach(b => b.addEventListener('click', () => { state.posCart.splice(Number(b.dataset.posRem), 1); renderApp(); }));
+      document.getElementById('posCheckout').addEventListener('click', () => {
+        const invId = 'INV-' + String(106 + state.sales.length).padStart(6, '0');
+        state.posCart.forEach(c => {
+          const med = state.medicines.find(x => x.id === c.medId);
+          if (med) med.stock = Math.max(0, med.stock - c.qty);
+        });
+        state.sales.unshift({ id: invId, date: '2026-12-19', time: '16:30', cashier: state.user.name, shift: state.user.shift, payment: 'Cash', status: 'Completed', items: [...state.posCart], refunds: 0 });
+        state.posCart = [];
+        showToast(`Sale ${invId} completed — Dashboard updated`);
+        renderApp();
+      });
+    }
+
+    function renderSalesHistory(main) {
+      main.innerHTML = `
+        <div class="space-y-4">
+          <div><h1 class="text-2xl font-bold text-slate-900">Sales History</h1><p class="text-sm text-slate-500">All completed invoices.</p></div>
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div class="table-scroll overflow-x-auto">
+              <table class="w-full text-left text-sm min-w-[640px]">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
+                  <tr><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Date</th><th class="px-4 py-3">Shift</th><th class="px-4 py-3">Payment</th><th class="px-4 py-3 text-right">Total</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${state.sales.map(s => {
+                    const tot = s.items.reduce((a, i) => a + i.qty * i.sellPrice, 0);
+                    return `<tr data-sh-row="${s.id}" class="hover:bg-teal-50/40 cursor-pointer"><td class="px-4 py-3 font-semibold">${s.id}</td><td class="px-4 py-3">${s.date} ${s.time}</td><td class="px-4 py-3">${s.shift}</td><td class="px-4 py-3">${s.payment}</td><td class="px-4 py-3 text-right font-semibold">${fmtSDG(tot)}</td></tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+      main.querySelectorAll('[data-sh-row]').forEach(tr => tr.addEventListener('click', () => {
+        const s = state.sales.find(x => x.id === tr.dataset.shRow);
+        openModal(`Invoice ${s.id}`, s.items.map(i => `<p>${esc(i.name)} — ${i.qty} × ${fmtSDG(i.sellPrice)}</p>`).join(''));
+      }));
+    }
+
+    function renderReturns(main) {
+      main.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex items-start justify-between"><h1 class="text-2xl font-bold text-slate-900">Returns</h1><button id="retNewBtn" class="bg-[#0d9488] text-white px-4 py-2 rounded-lg text-sm font-semibold">+ New return</button></div>
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div class="table-scroll overflow-x-auto">
+              <table class="w-full text-left text-sm min-w-[600px]">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
+                  <tr><th class="px-4 py-3">Return</th><th class="px-4 py-3">Date</th><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Medicine</th><th class="px-4 py-3 text-right">Amount</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${state.returns.map(r => `<tr><td class="px-4 py-3 font-semibold">${r.id}</td><td class="px-4 py-3">${r.date}</td><td class="px-4 py-3">${r.invoice}</td><td class="px-4 py-3">${esc(r.medicine)}</td><td class="px-4 py-3 text-right font-semibold">${fmtSDG(r.amount)}</td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('retNewBtn').addEventListener('click', () => showToast('Select an invoice from Sales History to process a return'));
+    }
+
+    function renderMedicines(main) {
+      main.innerHTML = `
+        <div class="space-y-4">
+          <div><h1 class="text-2xl font-bold text-slate-900">Medicines</h1><p class="text-sm text-slate-500">Inventory batches, stock levels, cost and selling prices.</p></div>
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div class="table-scroll overflow-x-auto">
+              <table class="w-full text-left text-sm min-w-[720px]">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
+                  <tr><th class="px-4 py-3">Medicine</th><th class="px-4 py-3">Batch</th><th class="px-4 py-3">Expiry</th><th class="px-4 py-3">Stock</th><th class="px-4 py-3">Cost</th><th class="px-4 py-3">Selling price</th><th class="px-4 py-3">Status</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${state.medicines.map(m => `
+                    <tr data-med-row="${m.id}" class="hover:bg-teal-50/40 cursor-pointer">
+                      <td class="px-4 py-3 font-semibold">${esc(m.name)} ${esc(m.strength)} · ${esc(m.form)}</td>
+                      <td class="px-4 py-3">${esc(m.batch)}</td>
+                      <td class="px-4 py-3">${esc(m.expiry)}</td>
+                      <td class="px-4 py-3">${m.stock} ${esc(m.unit)}</td>
+                      <td class="px-4 py-3">${fmtSDG(m.costPrice)}</td>
+                      <td class="px-4 py-3 font-semibold">${fmtSDG(m.sellPrice)}</td>
+                      <td class="px-4 py-3"><span class="text-xs font-semibold px-2 py-0.5 rounded-full ${m.status === 'expired' || m.status === 'out' ? 'bg-red-100 text-red-700' : m.status === 'expiring' ? 'bg-orange-100 text-orange-700' : 'bg-emerald-100 text-emerald-700'}">${esc(m.status)}</span></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+      main.querySelectorAll('[data-med-row]').forEach(tr => tr.addEventListener('click', () => {
+        const m = state.medicines.find(x => x.id === tr.dataset.medRow);
+        openModal(`${m.name} ${m.strength}`, `<p><strong>Form:</strong> ${m.form}</p><p><strong>Batch:</strong> ${m.batch}</p><p><strong>Expiry:</strong> ${m.expiry}</p><p><strong>Stock:</strong> ${m.stock} ${m.unit}</p><p><strong>Cost:</strong> ${fmtSDG(m.costPrice)}</p><p><strong>Selling price:</strong> ${fmtSDG(m.sellPrice)}</p>`);
+      }));
+    }
+
+    function renderPriceReview(main) {
+      main.innerHTML = `
+        <div class="space-y-4">
+          <div><h1 class="text-2xl font-bold text-slate-900">Price Review</h1><p class="text-sm text-slate-500">Compare supplier costs with current selling prices.</p></div>
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div class="table-scroll overflow-x-auto">
+              <table class="w-full text-left text-sm min-w-[600px]">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
+                  <tr><th class="px-4 py-3">Medicine</th><th class="px-4 py-3">Cost</th><th class="px-4 py-3">Selling price</th><th class="px-4 py-3">Margin</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${state.medicines.map(m => {
+                    const margin = m.sellPrice ? (((m.sellPrice - m.costPrice) / m.sellPrice) * 100).toFixed(1) : '0.0';
+                    return `<tr><td class="px-4 py-3 font-semibold">${esc(m.name)} ${esc(m.strength)}</td><td class="px-4 py-3">${fmtSDG(m.costPrice)}</td><td class="px-4 py-3 font-semibold">${fmtSDG(m.sellPrice)}</td><td class="px-4 py-3 text-emerald-700 font-semibold">${margin}%</td></tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderUsers(main) {
+      main.innerHTML = `
+        <div class="space-y-4">
+          <div><h1 class="text-2xl font-bold text-slate-900">Users</h1><p class="text-sm text-slate-500">Staff accounts and active shifts.</p></div>
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200"><tr><th class="px-4 py-3">Name</th><th class="px-4 py-3">Role</th><th class="px-4 py-3">Shift</th><th class="px-4 py-3">Status</th></tr></thead>
+              <tbody>${state.users.map(u => `<tr><td class="px-4 py-3 font-semibold">${esc(u.name)}</td><td class="px-4 py-3">${esc(u.role)}</td><td class="px-4 py-3">${esc(u.shift)}</td><td class="px-4 py-3 text-emerald-700 font-semibold">${esc(u.status)}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSettings(main) {
+      main.innerHTML = `
+        <div class="space-y-4 max-w-xl">
+          <div><h1 class="text-2xl font-bold text-slate-900">Settings</h1><p class="text-sm text-slate-500">System configuration.</p></div>
+          <div class="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1.5">Theme / النمط والشكل</label>
+              <div class="grid grid-cols-3 gap-2">
+                ${[
+                  { k: 'classic', label: 'كلاسيك دافئ' },
+                  { k: 'modern', label: 'مودرن أبل' },
+                  { k: 'flat', label: 'مسطح حاد' },
+                ].map(t => `<button data-set-theme="${t.k}" class="py-2 px-2 rounded-lg text-xs font-semibold border ${state.theme === t.k ? 'bg-[#065f4e] text-white border-[#065f4e]' : 'bg-white text-slate-700 border-slate-300'}">${t.label}</button>`).join('')}
+              </div>
+            </div>
+            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Pharmacy name</label><input id="setPharmacy" value="${esc(state.settings.pharmacyName)}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></div>
+            <div><label class="block text-xs font-semibold text-slate-600 mb-1">Expiry alert window (days)</label><input id="setExpDays" type="number" value="${state.settings.expiryAlertDays}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></div>
+            <button id="setSaveBtn" class="bg-[#0d9488] hover:bg-[#0f766e] text-white px-4 py-2 rounded-lg text-sm font-semibold">Save settings</button>
+          </div>
+        </div>
+      `;
+      main.querySelectorAll('[data-set-theme]').forEach(b => b.addEventListener('click', () => {
+        applyTheme(b.dataset.setTheme);
+        renderApp();
+      }));
+      document.getElementById('setSaveBtn').addEventListener('click', () => {
+        state.settings.pharmacyName = document.getElementById('setPharmacy').value.trim() || 'Pharmacy';
+        state.settings.expiryAlertDays = Number(document.getElementById('setExpDays').value) || 60;
+        document.getElementById('brandBtn').textContent = state.settings.pharmacyName;
+        showToast('Settings saved');
+      });
+    }
+
+    // =========================================================================
+    // TAB 16: الذكاء الاصطناعي (AI Control Room — mapped to schema.prisma)
+    // =========================================================================
+    function renderAIControlRoom(main) {
+      const pendingApprovals = state.aiApprovals.filter(a => a.status === 'pending').length;
+      const subTabs = [
+        { id: 'discussion', label: 'نقاش النظام' },
+        { id: 'search', label: 'البحث المستمر' },
+        { id: 'approvals', label: `الموافقات (${pendingApprovals})` },
+        { id: 'summary', label: 'ملخص الغرفة' },
+        { id: 'inbox', label: 'الوارد والملفات' },
+        { id: 'prompt', label: 'برومبت النظام الشامل' },
+      ];
+
+      let contentHtml = '';
+
+      if (state.aiSubTab === 'search') {
+        contentHtml = `
+          <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">البحث المستمر (research_topics)</h2>
+                <p class="text-xs text-slate-500">المواضيع التي يبحث فيها الوكلاء دورياً ثم تُطرح في غرفة النقاش.</p>
+              </div>
+              <button id="aiAddTopicBtn" class="bg-[#0d9488] hover:bg-[#0f766e] text-white px-4 py-2 rounded-lg text-sm font-semibold">+ إضافة موضوع بحث</button>
+            </div>
+            <div class="space-y-2.5">
+              ${state.aiResearchTopics.map(t => `
+                <div class="border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-sm font-bold text-slate-900">${esc(t.title)}</span>
+                      <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">${t.cadence_hours === 24 ? 'يومياً' : 'كل ' + t.cadence_hours + ' ساعات'}</span>
+                    </div>
+                    <p class="text-xs text-slate-600 mt-1">${esc(t.query)}</p>
+                    <p class="text-[11px] text-slate-400 mt-1">آخر تشغيل: ${esc(t.last_run_at)}</p>
+                  </div>
+                  <button data-ai-run="${t.id}" class="px-3 py-1.5 rounded-lg border border-teal-600 text-teal-700 hover:bg-teal-50 text-xs font-semibold whitespace-nowrap">إرسال لغرفة النقاش</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (state.aiSubTab === 'discussion') {
+        contentHtml = `
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-base font-bold text-slate-900">نقاش النظام (council_sessions / ai_messages)</h2>
+                  <p class="text-xs text-slate-500">نقاش مترابط: الصيانة ← التطوير ← البحث الخارجي ← التسويق</p>
+                </div>
+                <button id="aiGoApprovals" class="text-xs font-semibold text-[#0d9488] hover:underline">عرض الموافقات ←</button>
+              </div>
+              <div class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+                ${state.aiDiscussions.map(m => `
+                  <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                      <span class="text-xs font-bold text-[#065f4e]">${esc(m.dept)} · ${esc(m.agent)}</span>
+                      <span class="text-[11px] text-slate-400">${esc(m.time)}</span>
+                    </div>
+                    <p class="text-sm text-slate-800 leading-relaxed">${esc(m.text)}</p>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="flex gap-2 pt-2 border-t border-slate-100">
+                <input id="aiNewMsg" type="text" placeholder="أضف توجيهاً أو سؤالاً للغرفة..." class="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                <button id="aiSendMsgBtn" class="bg-[#0d9488] hover:bg-[#0f766e] text-white px-4 py-2 rounded-lg text-sm font-semibold">إرسال</button>
+              </div>
+            </div>
+            <div class="space-y-3">
+              <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-2.5">
+                <h3 class="text-sm font-bold text-slate-900">الأقسام والأدوار المفعّلة (12 وكيلاً)</h3>
+                ${state.aiDepartments.map(d => `
+                  <div class="border border-slate-100 rounded-lg p-2.5">
+                    <div class="text-xs font-bold px-2 py-0.5 rounded inline-block ${d.color}">${esc(d.name)}</div>
+                    <ul class="mt-1.5 space-y-1 text-xs text-slate-600">
+                      ${d.roles.map(r => `<li>• ${esc(r)}</li>`).join('')}
+                    </ul>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.aiSubTab === 'approvals') {
+        contentHtml = `
+          <div class="space-y-4">
+            ${state.aiApprovals.map(a => `
+              <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 class="text-base font-bold text-slate-900">طلب موافقة (approvals): ${esc(a.topic)}</h2>
+                    <p class="text-xs text-slate-600 mt-0.5"><strong>الأمر المشترك:</strong> ${esc(a.consensus)}</p>
+                  </div>
+                  <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${a.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${a.status === 'approved' ? 'تمت الموافقة (خيار ' + esc(a.chosenOption) + ')' : 'بانتظار قرارك'}</span>
+                </div>
+                <div class="table-scroll overflow-x-auto">
+                  <table class="w-full text-right text-xs min-w-[680px] border border-slate-200 rounded-lg overflow-hidden">
+                    <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                      <tr>
+                        <th class="px-3 py-2.5">الخيار</th>
+                        <th class="px-3 py-2.5">المميزات</th>
+                        <th class="px-3 py-2.5">العيوب</th>
+                        <th class="px-3 py-2.5">التكلفة</th>
+                        <th class="px-3 py-2.5">وقت التنفيذ</th>
+                        <th class="px-3 py-2.5">التأثير على المستخدم</th>
+                        <th class="px-3 py-2.5">القرار</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${a.options.map(o => `
+                        <tr class="${a.chosenOption === o.key ? 'bg-emerald-50/70' : ''}">
+                          <td class="px-3 py-2.5 font-bold text-slate-900">${esc(o.key)}: ${esc(o.title)}</td>
+                          <td class="px-3 py-2.5 text-emerald-700">${esc(o.pros)}</td>
+                          <td class="px-3 py-2.5 text-red-600">${esc(o.cons)}</td>
+                          <td class="px-3 py-2.5 font-semibold">${esc(o.cost)}</td>
+                          <td class="px-3 py-2.5">${esc(o.time)}</td>
+                          <td class="px-3 py-2.5">${esc(o.impact)}</td>
+                          <td class="px-3 py-2.5">
+                            ${a.status === 'approved' && a.chosenOption === o.key
+                              ? '<span class="font-bold text-emerald-700">✓ معتمد</span>'
+                              : `<button data-ai-approve="${a.id}" data-opt="${o.key}" class="px-3 py-1.5 rounded-lg bg-[#0d9488] hover:bg-[#0f766e] text-white font-semibold whitespace-nowrap">موافق</button>`}
+                          </td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (state.aiSubTab === 'summary') {
+        contentHtml = `
+          <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+            <h2 class="text-base font-bold text-slate-900">ملخص الغرفة (council_decisions)</h2>
+            ${state.aiSummary.map(s => `
+              <div class="border border-slate-200 rounded-xl p-3.5 space-y-1.5">
+                <div class="flex justify-between text-xs text-slate-500"><span class="font-bold text-slate-900 text-sm">${esc(s.title)}</span><span>${esc(s.date)}</span></div>
+                <p class="text-sm text-slate-700"><strong>الأمر المشترك:</strong> ${esc(s.decision)}</p>
+                <p class="text-xs text-emerald-700"><strong>ملاحظة قسم التسويق:</strong> ${esc(s.marketingNote)}</p>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (state.aiSubTab === 'inbox') {
+        contentHtml = `
+          <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900">الوارد والملفات (intake_records / intake_attachments)</h2>
+              <button id="aiAddInboxBtn" class="bg-[#0d9488] text-white px-3 py-1.5 rounded-lg text-xs font-semibold">+ إضافة ملاحظة</button>
+            </div>
+            <div class="space-y-2.5">
+              ${state.aiInbox.map(i => `
+                <div class="border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">${esc(i.channel)}</span>
+                    <p class="text-sm text-slate-800 mt-1">${esc(i.content)}</p>
+                    <p class="text-[11px] text-slate-400 mt-1">${esc(i.received_at)}</p>
+                  </div>
+                  <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 self-start">${esc(i.status)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else {
+        contentHtml = `
+          <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900">برومبت النظام الشامل (إعدادات الوكلاء)</h2>
+              <button id="aiCopyPromptBtn" class="bg-[#0d9488] hover:bg-[#0f766e] text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold">نسخ البرومبت</button>
+            </div>
+            <textarea readonly class="w-full h-80 border border-slate-200 rounded-lg p-3 text-sm bg-slate-50 leading-relaxed" dir="rtl">${esc(state.aiSystemPrompt)}</textarea>
+          </div>
+        `;
+      }
+
+      main.innerHTML = `
+        <div class="space-y-4" dir="rtl">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-bold text-slate-900">الذكاء الاصطناعي (غرفة التحكم)</h1>
+              <p class="text-sm text-slate-500">نظام متعدد الوكلاء مرتبط بهيكل جداول قاعدة البيانات (Prisma schema) دون أي تعديل عليها.</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            ${subTabs.map(st => `
+              <button data-ai-sub="${st.id}" class="px-3.5 py-2 rounded-lg text-sm font-semibold border ${state.aiSubTab === st.id ? 'bg-[#065f4e] text-white border-[#065f4e]' : 'bg-white text-slate-700 border-slate-200 hover:border-teal-600'}">${esc(st.label)}</button>
+            `).join('')}
+          </div>
+
+          ${contentHtml}
+        </div>
+      `;
+
+      main.querySelectorAll('[data-ai-sub]').forEach(b => b.addEventListener('click', () => { state.aiSubTab = b.dataset.aiSub; renderApp(); }));
+      const goAppr = document.getElementById('aiGoApprovals');
+      if (goAppr) goAppr.addEventListener('click', () => { state.aiSubTab = 'approvals'; renderApp(); });
+
+      const sendBtn = document.getElementById('aiSendMsgBtn');
+      if (sendBtn) sendBtn.addEventListener('click', () => {
+        const inp = document.getElementById('aiNewMsg');
+        const txt = inp.value.trim();
+        if (!txt) return;
+        state.aiDiscussions.push({ id: 'm-' + Date.now(), dept: 'المستخدم البشري', agent: state.user.name, time: 'الآن', text: txt });
+        renderApp();
+      });
+
+      const addTopic = document.getElementById('aiAddTopicBtn');
+      if (addTopic) addTopic.addEventListener('click', () => {
+        openModal('إضافة موضوع بحث مستمر', `
+          <div class="space-y-3" dir="rtl">
+            <input id="ntTitle" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="عنوان الموضوع (مثال: تقليل المرتجعات)">
+            <input id="ntQuery" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="وصف البحث المطلوب">
+            <select id="ntCadence" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"><option value="24">يومياً (24 ساعة)</option><option value="6">كل 6 ساعات</option></select>
+          </div>
+        `, [
+          { label: 'إلغاء', className: 'px-4 py-2 rounded-lg text-sm bg-slate-200 text-slate-800', onClick: closeModal },
+          { label: 'حفظ', onClick: () => {
+            const title = document.getElementById('ntTitle').value.trim();
+            if (!title) return;
+            state.aiResearchTopics.unshift({ id: 'rt-' + Date.now(), title, query: document.getElementById('ntQuery').value.trim() || title, cadence_hours: Number(document.getElementById('ntCadence').value), is_active: true, last_run_at: 'لم يبدأ بعد' });
+            closeModal(); showToast('تمت إضافة موضوع البحث'); renderApp();
+          }}
+        ]);
+      });
+
+      main.querySelectorAll('[data-ai-run]').forEach(b => b.addEventListener('click', () => {
+        const t = state.aiResearchTopics.find(x => x.id === b.dataset.aiRun);
+        if (t) {
+          t.last_run_at = '19 Dec 2026, الآن';
+          state.aiDiscussions.push({ id: 'm-' + Date.now(), dept: 'البحث المستمر', agent: 'منسق الغرفة', time: 'الآن', text: `تم طرح الموضوع للنقاش: "${t.title}" — يرجى من قسمي الصيانة والتطوير بدء التحليل.` });
+          state.aiSubTab = 'discussion';
+          showToast('تم إرسال الموضوع لغرفة النقاش');
+          renderApp();
+        }
+      }));
+
+      main.querySelectorAll('[data-ai-approve]').forEach(b => b.addEventListener('click', () => {
+        const ap = state.aiApprovals.find(x => x.id === b.dataset.aiApprove);
+        const opt = b.dataset.opt;
+        if (ap) {
+          ap.status = 'approved';
+          ap.chosenOption = opt;
+          state.aiSummary.unshift({ id: 'sum-' + Date.now(), date: '19 Dec 2026', title: ap.topic, decision: `تم اعتماد الخيار (${opt}): ${ap.options.find(o => o.key === opt).title}`, marketingNote: 'جاهز لتحويله إلى حملة تسويقية بعد التنفيذ.' });
+          showToast(`تم اعتماد الخيار (${opt}) وحفظه في ملخص الغرفة`);
+          renderApp();
+        }
+      }));
+
+      const addInbox = document.getElementById('aiAddInboxBtn');
+      if (addInbox) addInbox.addEventListener('click', () => {
+        openModal('إضافة ملاحظة إلى الوارد', `<textarea id="niTxt" dir="rtl" class="w-full h-24 border border-slate-300 rounded-lg p-2.5 text-sm" placeholder="اكتب ملاحظة المستخدم أو الملف..."></textarea>`, [
+          { label: 'إلغاء', className: 'px-4 py-2 rounded-lg text-sm bg-slate-200 text-slate-800', onClick: closeModal },
+          { label: 'إضافة', onClick: () => {
+            const c = document.getElementById('niTxt').value.trim();
+            if (!c) return;
+            state.aiInbox.unshift({ id: 'in-' + Date.now(), channel: 'Manual', content: c, status: 'pending', received_at: '19 Dec 2026, الآن' });
+            closeModal(); showToast('تمت الإضافة إلى الوارد'); renderApp();
+          }}
+        ]);
+      });
+
+      const copyBtn = document.getElementById('aiCopyPromptBtn');
+      if (copyBtn) copyBtn.addEventListener('click', () => {
+        try { navigator.clipboard.writeText(state.aiSystemPrompt); } catch (e) {}
+        showToast('تم نسخ برومبت النظام الشامل');
+      });
+    }
+
+    // =========================================================================
+    // MAIN ROUTER
+    // =========================================================================
+    function renderApp() {
+      destroyCharts();
+      renderTabs();
+      const main = document.getElementById('appMain');
+      switch (state.activeTab) {
+        case 'dashboard': renderDashboard(main); break;
+        case 'pos': renderPOS(main); break;
+        case 'sales-history': renderSalesHistory(main); break;
+        case 'returns': renderReturns(main); break;
+        case 'medicines': renderMedicines(main); break;
+        case 'stock-adjustments': renderStockAdjustments(main); break;
+        case 'alerts': renderAlerts(main); break;
+        case 'purchases': renderPurchases(main); break;
+        case 'suppliers': renderSuppliers(main); break;
+        case 'price-catalogue': renderPriceCatalogue(main); break;
+        case 'price-review': renderPriceReview(main); break;
+        case 'expenses': renderExpenses(main); break;
+        case 'reports': renderReports(main); break;
+        case 'users': renderUsers(main); break;
+        case 'settings': renderSettings(main); break;
+        case 'ai': renderAIControlRoom(main); break;
+      }
+    }
+
+    renderApp();
+  </script>
+</body>
+</html>
