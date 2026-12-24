@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 function encryptionKey() {
@@ -62,12 +62,25 @@ function codeAt(secret: string, timestamp: number) {
   return String(binary % 1_000_000).padStart(6, "0");
 }
 
-export function verifyTotp(secret: string, candidate: unknown, now = Date.now()) {
-  if (typeof candidate !== "string" || !/^\d{6}$/.test(candidate)) return false;
+/** يعيد رقم الخطوة الزمنية المطابقة، أو null. */
+export function matchTotpStep(secret: string, candidate: unknown, now = Date.now()) {
+  if (typeof candidate !== "string" || !/^\d{6}$/.test(candidate)) return null;
   const given = Buffer.from(candidate);
   for (const offset of [-30_000, 0, 30_000]) {
     const expected = Buffer.from(codeAt(secret, now + offset));
-    if (given.length === expected.length && timingSafeEqual(given, expected)) return true;
+    if (given.length === expected.length && timingSafeEqual(given, expected)) return Math.floor((now + offset) / 30000);
   }
-  return false;
+  return null;
+}
+
+export function verifyTotp(secret: string, candidate: unknown, now = Date.now()) {
+  return matchTotpStep(secret, candidate, now) !== null;
+}
+
+export function createRecoveryCodes() {
+  return Array.from({ length: 8 }, () => randomBytes(8).toString("hex"));
+}
+
+export function hashRecoveryCode(code: string) {
+  return createHash("sha256").update(code.trim().toLowerCase()).digest("hex");
 }

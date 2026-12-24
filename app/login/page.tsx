@@ -22,7 +22,7 @@ export default function LoginPage() {
     });
     const data = await res.json();
     if (res.ok) {
-      router.push("/");
+      router.push(data.mfaSetupRequired ? "/security" : "/");
       router.refresh();
     } else {
       setError(data.error);
@@ -41,15 +41,15 @@ export default function LoginPage() {
         <form onSubmit={handleLogin} className="space-y-6">
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-2">اسم المستخدم</label>
-            <input type="text" onChange={(e) => setUsername(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-emerald-500" placeholder="admin" required />
+            <input type="text" onChange={(e) => setUsername(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-emerald-500" required />
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-2">كلمة المرور</label>
             <input type="password" onChange={(e) => setPassword(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-emerald-500" placeholder="••••••••" required />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-2">رمز المصادقة الثنائية (إذا كان مفعّلًا)</label>
-            <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" onChange={(e) => setTotp(e.target.value.replace(/\\D/g, "").slice(0, 6))} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-emerald-500" placeholder="000000" />
+            <label className="block text-sm font-medium text-slate-300 mb-2">رمز المصادقة أو رمز الاسترداد (إذا كانت مفعّلة)</label>
+            <input autoComplete="one-time-code" maxLength={16} onChange={(e) => setTotp(e.target.value.trim())} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-emerald-500" placeholder="000000" />
           </div>          <button type="submit" disabled={loading} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-lg disabled:opacity-50 transition-colors">
             {loading ? "جاري التحقق..." : "دخول النظام"}
           </button>

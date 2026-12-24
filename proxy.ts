@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { decrypt } from "@/lib/session";
+import { normalizeRole } from "@/lib/role-policy";
 
 const publicApiPaths = new Set([
   "/api/auth/login",
@@ -30,6 +31,11 @@ export async function proxy(request: NextRequest) {
       return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
     }
     return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  const manager = ["branch_manager", "system_admin"].includes(normalizeRole(session.role));
+  if (manager && !session.mfaVerified && !isApi && pathname !== "/security") {
+    return NextResponse.redirect(new URL("/security", request.url));
   }
 
   return NextResponse.next();

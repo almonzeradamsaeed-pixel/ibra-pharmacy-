@@ -2,15 +2,24 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { normalizeRole } from "@/lib/role-policy";
 
-export async function getCurrentUser() {
+/** المديرون لا يصلون للبيانات قبل تفعيل MFA والدخول بها. */
+export function requiresMfa(role: string) {
+  const normalized = normalizeRole(role);
+  return normalized === "branch_manager" || normalized === "system_admin";
+}
+
+export async function getCurrentUser(options: { allowUnverified?: boolean } = {}) {
   const session = await getSession();
   if (!session) return null;
 
   const user = await prisma.users.findUnique({
     where: { id: session.userId },
-    select: { id: true, username: true, full_name: true, role: true, is_active: true, mfa_enabled: true },
+    select: { id: true, username: true, full_name: true, role: true, is_active: true, mfa_enabled: true, token_version: true },
   });
-  return user && user.is_active !== false ? { ...user, mfa_verified: session.mfaVerified === true } : null;
+  if (!user || user.is_active === false || user.token_version !== (session.tokenVersion ?? 0)) return null;
+  const verified = user.mfa_enabled === true && session.mfaVerified === true;
+  if (requiresMfa(user.role) && !verified && !options.allowUnverified) return null;
+  return { ...user, mfa_verified: session.mfaVerified === true };
 }
 
 export function canApprove(role: string) {

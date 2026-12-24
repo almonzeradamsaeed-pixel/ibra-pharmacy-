@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
   },
+  // unzipper (عبر exceljs) يشير اختياريًا إلى @aws-sdk؛ لا يُضمَّن في البناء.
+  serverExternalPackages: ["exceljs"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

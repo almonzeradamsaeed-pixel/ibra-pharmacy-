@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/current-user";
 import { normalizeRole } from "@/lib/role-policy";
 
 export async function GET() {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser({ allowUnverified: true });
   if (!user) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
   const role = normalizeRole(user.role);
   return NextResponse.json({

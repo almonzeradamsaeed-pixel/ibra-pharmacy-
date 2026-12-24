@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { appendSecurityEvent } from "@/lib/security-audit";
 import { canApprove, getCurrentUser } from "@/lib/current-user";
-import { openTotpSecret, verifyTotp } from "@/lib/mfa";
+import { consumeTotp } from "@/lib/mfa-consume";
 import { isSameOrigin } from "@/lib/request-security";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -15,7 +15,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   try { body = await request.json(); } catch { return NextResponse.json({ error: "صيغة الطلب غير صحيحة." }, { status: 400 }); }
   const data = body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : {};
   const account = await prisma.users.findUnique({ where: { id: user.id }, select: { mfa_secret: true } });
-  try { if (!account?.mfa_secret || !verifyTotp(openTotpSecret(account.mfa_secret), data.totp)) return NextResponse.json({ error: "رمز المصادقة الثنائية غير صحيح." }, { status: 401 }); }
+  try { if (!account?.mfa_secret || !await consumeTotp(user.id, account.mfa_secret, data.totp)) return NextResponse.json({ error: "رمز المصادقة الثنائية غير صحيح." }, { status: 401 }); }
   catch { return NextResponse.json({ error: "تعذر التحقق من المصادقة الثنائية." }, { status: 503 }); }
   const { id } = await context.params;
   const approval = await prisma.approvals.findUnique({ where: { id } });

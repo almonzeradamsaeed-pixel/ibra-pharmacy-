@@ -8,6 +8,7 @@ export type SessionPayload = {
   username: string;
   role: string;
   mfaVerified?: boolean;
+  tokenVersion?: number;
 };
 
 function signingKey() {
@@ -19,7 +20,7 @@ function signingKey() {
 }
 
 export async function encrypt(payload: SessionPayload) {
-  return new SignJWT({ username: payload.username, role: payload.role, mfaVerified: payload.mfaVerified === true })
+  return new SignJWT({ username: payload.username, role: payload.role, mfaVerified: payload.mfaVerified === true, tv: payload.tokenVersion ?? 0 })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.userId)
     .setIssuedAt()
@@ -32,7 +33,7 @@ export async function decrypt(token?: string): Promise<SessionPayload | null> {
   try {
     const { payload } = await jwtVerify(token, signingKey(), { algorithms: ["HS256"] });
     if (typeof payload.sub !== "string" || typeof payload.username !== "string" || typeof payload.role !== "string") return null;
-    return { userId: payload.sub, username: payload.username, role: payload.role, mfaVerified: payload.mfaVerified === true };
+    return { userId: payload.sub, username: payload.username, role: payload.role, mfaVerified: payload.mfaVerified === true, tokenVersion: typeof payload.tv === "number" ? payload.tv : 0 };
   } catch {
     return null;
   }

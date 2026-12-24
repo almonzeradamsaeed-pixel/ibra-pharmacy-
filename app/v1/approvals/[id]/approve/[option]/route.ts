@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { appendSecurityEvent } from "@/lib/security-audit";
 import { canApprove, getCurrentUser } from "@/lib/current-user";
-import { openTotpSecret, verifyTotp } from "@/lib/mfa";
+import { consumeTotp } from "@/lib/mfa-consume";
 import { buildPermit, selectedProposal } from "@/lib/pdp";
 import { createPermit } from "@/lib/capabilities";
 import { isSameOrigin } from "@/lib/request-security";
@@ -23,7 +23,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const data = body as Record<string, unknown>;
   const storedUser = await prisma.users.findUnique({ where: { id: user.id }, select: { mfa_secret: true } });
   try {
-    if (!storedUser?.mfa_secret || !verifyTotp(openTotpSecret(storedUser.mfa_secret), data.totp)) return NextResponse.json({ error: "رمز المصادقة الثنائية غير صحيح أو انتهت صلاحيته." }, { status: 401 });
+    if (!storedUser?.mfa_secret || !await consumeTotp(user.id, storedUser.mfa_secret, data.totp)) return NextResponse.json({ error: "رمز المصادقة الثنائية غير صحيح أو انتهت صلاحيته." }, { status: 401 });
   } catch { return NextResponse.json({ error: "تعذر التحقق من المصادقة الثنائية." }, { status: 503 }); }
   const { id, option } = await context.params;
   const approval = await prisma.approvals.findUnique({ where: { id } });

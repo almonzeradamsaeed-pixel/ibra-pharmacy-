@@ -388,6 +388,8 @@ model users {
   mfa_secret                                         String?
   mfa_pending_secret                                 String?
   mfa_enabled                                        Boolean             @default(false)
+  token_version                                      Int                 @default(0)
+  totp_last_step                                     Int?
   approvals_approvals_approved_byTousers             approvals[]         @relation("approvals_approved_byTousers")
   approvals_approvals_requested_byTousers            approvals[]         @relation("approvals_requested_byTousers")
   audit_log                                          audit_log[]
@@ -1013,4 +1015,39 @@ model customer_returns {
   @@index([sale_id, status], map: "idx_customer_returns_sale")
   @@index([medicine_id, status], map: "idx_customer_returns_medicine")
   @@index([approval_id], map: "idx_customer_returns_approval")
+}
+
+model login_attempts {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  username   String   @db.VarChar(50)
+  ip_address String   @db.VarChar(64)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([username, created_at])
+  @@index([ip_address, created_at])
+}
+
+model mfa_recovery_codes {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id   String    @db.Uuid
+  code_hash String    @db.Char(64)
+  used_at   DateTime? @db.Timestamptz(6)
+
+  @@index([user_id])
+}
+
+model medicine_price_comparisons {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  source_file       String   @db.VarChar(255)
+  source_sha256     String   @db.Char(64)
+  recorded_by       String   @db.Uuid
+  row_counts        Json
+  source_snapshot   Json
+  system_snapshot   Json
+  comparison_result Json
+  summary           Json
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([created_at(sort: Desc)], map: "idx_medicine_price_comparisons_created")
+  @@index([recorded_by, created_at(sort: Desc)], map: "idx_medicine_price_comparisons_user_created")
 }

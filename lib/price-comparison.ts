@@ -73,7 +73,7 @@ function parsePrice(value: JsonCell, label: string, rowNumber: number, allowZero
 
 function parseDate(value: JsonCell) {
   if (value == null || value === "") return null;
-  const date = new Date(value);
+  const date = new Date(typeof value === "boolean" ? String(value) : value);
   return Number.isNaN(date.getTime()) ? String(value).slice(0, 100) : date.toISOString();
 }
 
@@ -119,7 +119,7 @@ function parsePriceRows(snapshot: SheetSnapshot, sheetName: string): WorkbookPri
 
 export async function parsePriceWorkbook(buffer: Buffer): Promise<ParsedPriceWorkbook> {
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(buffer);
+  await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
   const requiredNames = ["تعليمات", "الأساسي", "الجديد", "المقارنة", "المحذوف"];
   const sourceSnapshot: Record<string, SheetSnapshot> = {};
   let totalNonemptyRows = 0;

@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { can } from "@/lib/role-policy";
 
 export async function GET() {
-  if (!await getCurrentUser()) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+  const current = await getCurrentUser();
+  if (!current) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+  // غير المديرين يحتاجون أسماء الزملاء (تسليم الوردية) دون أسماء الدخول وسجل الدخول.
+  const manager = can(current.role, "team.manage");
   const [users, branches, roles] = await Promise.all([
     prisma.users.findMany({
       orderBy: { full_name: "asc" },
@@ -20,5 +24,5 @@ export async function GET() {
     }),
     prisma.roles.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, description: true } }),
   ]);
-  return NextResponse.json({ users, branches, roles });
+  return NextResponse.json({ users: manager ? users : users.map((u) => ({ ...u, username: "", last_login: null })), branches, roles });
 }
