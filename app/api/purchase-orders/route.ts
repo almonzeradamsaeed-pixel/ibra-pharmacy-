@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { can } from "@/lib/role-policy";
 import { activeDelegationFor } from "@/lib/delegation-policy";
+import { toBaseCost, toBaseQuantity } from "@/lib/sale-units";
 import { approvalPriority, responseDeadline } from "@/lib/approval-policy";
 
 export async function GET() {
@@ -37,18 +38,31 @@ export async function POST(request: Request) {
     }
     const supplier = await prisma.suppliers.findUnique({ where: { id: supplier_id }, select: { id: true, is_active: true } });
     if (!supplier || supplier.is_active === false) return NextResponse.json({ error: "المورد غير موجود أو غير نشط." }, { status: 400 });
-    const cleanItems = items.map((item) => {
+    const cleanItems = await Promise.all(items.map(async (item) => {
       if (!item || typeof item !== "object") throw new Error("بيانات صنف غير صالحة.");
       const row = item as Record<string, unknown>;
       const medicine_id = typeof row.medicine_id === "string" ? row.medicine_id : "";
-      const quantity = Number(row.quantity);
-      const unit_cost = Number(row.unit_cost);
+      let quantity = Number(row.quantity);
+      let unit_cost = Number(row.unit_cost);
       if (!medicine_id || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000 ||
           !Number.isFinite(unit_cost) || unit_cost <= 0 || unit_cost > 100000000) {
         throw new Error("تحقق من بيانات الأصناف.");
       }
+      // عند الشراء بالعلبة/الشريط تُحفظ الكمية والتكلفة بالوحدة الأساسية.
+      const unitId = typeof row.unit_id === "string" ? row.unit_id : "";
+      if (unitId) {
+        const unit = await prisma.medicine_units.findFirst({ where: { id: unitId, medicine_id, is_active: true }, select: { factor: true } });
+        if (!unit) throw new Error("وحدة الشراء غير صالحة لهذا الدواء.");
+        const factor = unit.factor.toNumber();
+        const baseQuantity = toBaseQuantity(quantity, factor);
+        const baseCost = toBaseCost(unit_cost, factor);
+        if (baseQuantity === null || baseQuantity > 1000000) throw new Error("الكمية بالوحدة الأساسية غير صالحة.");
+        if (baseCost === null) throw new Error(`تكلفة العبوة لا تنقسم على ${factor} بالقرش بالضبط. أدخل الأمر بالوحدة الأساسية أو صحح السعر.`);
+        quantity = baseQuantity;
+        unit_cost = baseCost;
+      }
       return { medicine_id, quantity, unit_cost: new Prisma.Decimal(unit_cost.toFixed(2)) };
-    });
+    }));
     const medicineIds = [...new Set(cleanItems.map((item) => item.medicine_id))];
     const found = await prisma.medicines.findMany({
       where: { id: { in: medicineIds }, is_active: true },

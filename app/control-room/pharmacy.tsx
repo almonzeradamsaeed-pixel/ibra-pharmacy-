@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, dateLabel, Empty, Notice, statusLabel } from "./shared";
 
-type Medicine = { id: string; name_ar: string; name_en: string | null; active_ingredient: string | null; barcode: string | null; category: string | null; form: string | null; strength: string | null; suppliers?: { id: string; name: string } | null };
+type Medicine = { id: string; name_ar: string; name_en: string | null; active_ingredient: string | null; barcode: string | null; category: string | null; form: string | null; strength: string | null; medicine_units?: Array<{ id: string; unit_name: string; factor: string; is_base_unit: boolean }>; suppliers?: { id: string; name: string } | null };
 type Supplier = { id: string; name: string; phone: string | null; email: string | null; _count?: { medicines: number; purchase_orders: number; supplier_quotes: number } };
 type Quote = { id: string; medicine_id: string; supplier_id: string; unit_price: string; currency: string | null; package_unit: string | null; valid_until: string | null; quoted_at: string | null; medicines: { id: string; name_ar: string; strength?: string | null }; suppliers: { id: string; name: string } };
 type Batch = { id: string; batch_number: string | null; quantity: number; selling_price: string; cost_price: string | null; expiry_date: string | null; location: string | null; medicines: { id: string; name_ar: string; name_en: string | null; barcode: string | null } };
@@ -99,6 +99,8 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
   const [canApprove, setCanApprove] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [unitMedicineId, setUnitMedicineId] = useState("");
+  const [orderMedicineId, setOrderMedicineId] = useState("");
   const [expandedSupplier, setExpandedSupplier] = useState("");
   const [quoteImport, setQuoteImport] = useState<QuoteImport[]>([]);
   const [quoteFileName, setQuoteFileName] = useState("");
@@ -211,16 +213,27 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
   const values = (event: React.FormEvent<HTMLFormElement>) => Object.fromEntries(new FormData(event.currentTarget).entries());
   const submit = async (event: React.FormEvent<HTMLFormElement>, path: string, payload: Record<string, unknown>, message: string) => {
     event.preventDefault();
+    const form = event.currentTarget;
     setBusy(true);
     try {
       await api(path, { method: "POST", body: JSON.stringify(payload) });
-      event.currentTarget.reset();
+      form.reset();
       onNotice(message);
       await refresh();
     } catch (error) {
       onNotice(error instanceof Error ? error.message : "تعذر حفظ البيانات.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const deactivateUnit = async (id: string) => {
+    if (!window.confirm("تعطيل وحدة البيع هذه؟")) return;
+    try {
+      await api("/api/medicine-units", { method: "PATCH", body: JSON.stringify({ id }) });
+      await refresh();
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "تعذر تعطيل الوحدة.");
     }
   };
 
@@ -443,6 +456,16 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
         <button disabled={busy} className="primary-button">{busy ? "جارٍ الحفظ…" : "حفظ الدواء"}</button>
       </form>
       <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5"><h3 className="font-bold text-white">قائمة الأدوية <span className="text-xs font-normal text-slate-500">({medicines.length})</span></h3>{loading ? <Empty>جارٍ التحميل…</Empty> : medicines.length === 0 ? <Empty>لا توجد أدوية مسجلة.</Empty> : <div className="overflow-x-auto"><table className="w-full text-right text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-3">الدواء</th><th className="p-3">المادة الفعالة</th><th className="p-3">التركيز</th><th className="p-3">الباركود</th><th className="p-3">المورد</th></tr></thead><tbody>{medicines.map((medicine) => <tr key={medicine.id} className="border-t border-white/[0.07] text-slate-200"><td className="p-3 font-semibold">{medicine.name_ar}<div className="text-xs text-slate-500">{medicine.name_en}</div></td><td className="p-3">{medicine.active_ingredient || "—"}</td><td className="p-3">{medicine.strength || "—"}</td><td className="p-3">{medicine.barcode || "—"}</td><td className="p-3">{medicine.suppliers?.name || "—"}</td></tr>)}</tbody></table></div>}      </div>
+      <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5 xl:col-span-2">
+        <div><h3 className="font-bold text-white">وحدات البيع</h3><p className="mt-1 text-xs leading-5 text-slate-400">الوحدة الأساسية هي الوحدة التي يُحسب بها المخزون الحالي لهذا الدواء. راجع ذلك قبل إضافة علبة أو شريط: مثلًا «شريط = 10» تعني أن المخزون معدود بالحبة.</p></div>
+        <form onSubmit={(event) => { const raw = values(event); void submit(event, "/api/medicine-units", { medicine_id: unitMedicineId, unit_name: raw.unit_name, factor: Number(raw.factor) }, "حُفظت وحدة البيع."); }} className="grid gap-3 md:grid-cols-4">
+          <select required value={unitMedicineId} onChange={(event) => setUnitMedicineId(event.target.value)} className="field"><option value="">اختر الدواء</option>{medicines.map((medicine) => <option key={medicine.id} value={medicine.id}>{medicine.name_ar}</option>)}</select>
+          <input name="unit_name" required maxLength={50} placeholder="اسم الوحدة (شريط، علبة)" className="field"/>
+          <input name="factor" type="number" min="2" step="1" required placeholder="كم وحدة أساسية بداخلها" className="field"/>
+          <button disabled={busy} className="primary-button">إضافة الوحدة</button>
+        </form>
+        {medicines.find((medicine) => medicine.id === unitMedicineId)?.medicine_units?.map((unit) => <div key={unit.id} className="flex gap-3 border-t border-white/[0.07] py-2 text-sm text-slate-200"><b className="flex-1">{unit.unit_name}</b><span>= {Number(unit.factor)}</span><button type="button" onClick={() => void deactivateUnit(unit.id)} className="text-xs text-rose-300">تعطيل</button></div>)}
+      </div>
       <article className="space-y-4 rounded-2xl border border-sky-300/15 bg-white/[0.035] p-5 xl:col-span-2">
         <div><h3 className="font-bold text-white">مقارنة وحفظ سجل الأسعار</h3><p className="mt-1 text-xs leading-5 text-slate-400">ارفع ملف المتابعة بصيغة XLSX. تُحفظ لقطة التبويبات الخمسة، وبيانات قاعدة النظام وقت المقارنة، والنتيجة وأعداد الصفوف. هذه العملية لا تعدّل أسعار الأدوية أو المخزون.</p></div>
         <form onSubmit={(event) => void comparePriceWorkbook(event)} className="flex flex-wrap items-end gap-3">
@@ -588,17 +611,17 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
         <button disabled={busy || purchaseImport.length === 0 || !purchaseSupplierId} className="primary-button">{busy ? "جارٍ إنشاء الأمر…" : "إنشاء أمر شراء بانتظار الاعتماد"}</button>
         <p className="text-xs text-slate-500">لن يُعتمد الطلب تلقائيًا ولن يتغير المخزون قبل الاعتماد والاستلام.</p>
       </form>
-      <form onSubmit={(event) => { const raw = values(event); const data = { supplier_id: raw.supplier_id, expected_date: raw.expected_date, notes: raw.notes, items: [{ medicine_id: raw.medicine_id, quantity: Number(raw.quantity), unit_cost: Number(raw.unit_cost) }] }; void submit(event, "/api/purchase-orders", data, "أُنشئ أمر الشراء بانتظار اعتماد مسؤول."); }} className="grid gap-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5 md:grid-cols-2 xl:grid-cols-5">
+      <form onSubmit={(event) => { const raw = values(event); const data = { supplier_id: raw.supplier_id, expected_date: raw.expected_date, notes: raw.notes, items: [{ medicine_id: raw.medicine_id, unit_id: raw.unit_id, quantity: Number(raw.quantity), unit_cost: Number(raw.unit_cost) }] }; void submit(event, "/api/purchase-orders", data, "أُنشئ أمر الشراء بانتظار اعتماد مسؤول."); }} className="grid gap-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5 md:grid-cols-2 xl:grid-cols-5">
         <h3 className="font-bold text-white md:col-span-2 xl:col-span-5">إنشاء أمر شراء</h3>
         <select name="supplier_id" required className="field"><option value="">اختر المورد</option>{suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select>
-        <select name="medicine_id" required className="field"><option value="">اختر الدواء</option>{medicines.map((medicine) => <option key={medicine.id} value={medicine.id}>{medicine.name_ar}</option>)}</select>
+        <select name="medicine_id" onChange={(event) => setOrderMedicineId(event.target.value)} required className="field"><option value="">اختر الدواء</option>{medicines.map((medicine) => <option key={medicine.id} value={medicine.id}>{medicine.name_ar}</option>)}</select><select key={orderMedicineId} name="unit_id" className="field" aria-label="وحدة الشراء"><option value="">الوحدة الأساسية</option>{medicines.find((medicine) => medicine.id === orderMedicineId)?.medicine_units?.filter((unit) => !unit.is_base_unit).map((unit) => <option key={unit.id} value={unit.id}>{unit.unit_name} (= {Number(unit.factor)})</option>)}</select>
         <input name="quantity" type="number" min="1" required placeholder="الكمية" className="field"/>
         <input name="unit_cost" type="number" min="0.01" step="0.01" required placeholder="تكلفة الوحدة" className="field"/>
         <input name="expected_date" type="date" className="field"/>
         <input name="notes" maxLength={2000} placeholder="ملاحظات" className="field md:col-span-2"/>
         <button disabled={busy} className="primary-button md:col-span-2">{busy ? "جارٍ الحفظ…" : "إنشاء أمر الشراء"}</button>
       </form>
-      <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5"><h3 className="font-bold text-white">الأوامر</h3>{loading ? <Empty>جارٍ التحميل…</Empty> : orders.length === 0 ? <Empty>لا توجد أوامر شراء.</Empty> : orders.map((order) => <article key={order.id} className="rounded-xl border border-white/[0.07] p-4"><div className="flex flex-wrap items-center gap-2"><b className="text-white">{order.order_number}</b><span className="rounded-full bg-white/5 px-2 py-1 text-xs text-slate-300">{statusLabel(order.status)}</span><span className="mr-auto text-sm text-emerald-200">{order.total_amount ?? "0"} SDG</span></div><p className="mt-2 text-sm text-slate-300">{order.suppliers.name} · متوقع: {dateLabel(order.expected_date)}</p><ul className="mt-2 space-y-1 text-xs text-slate-400">{order.purchase_order_items.map((item) => <li key={item.id}>{item.medicines.name_ar} — {item.quantity} × {item.unit_cost}</li>)}</ul>{order.status === "approved" && canApprove && <form onSubmit={(event) => void receiveOrder(event, order)} className="mt-4 space-y-3 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-4"><h4 className="text-sm font-bold text-white">استلام وإضافة للمخزون</h4><input name="invoice_number" maxLength={100} defaultValue={order.order_number} placeholder="رقم فاتورة المورد" className="field"/>{order.purchase_order_items.map((item) => <fieldset key={item.id} className="grid gap-2 rounded-lg border border-white/10 p-3 sm:grid-cols-3"><legend className="px-1 text-xs text-slate-300">{item.medicines.name_ar} · {item.quantity}</legend><input name={"batch_" + item.id} required maxLength={100} placeholder="رقم التشغيلة" className="field"/><input name={"expiry_" + item.id} type="date" className="field"/><input name={"price_" + item.id} required type="number" min="0.01" step="0.01" placeholder="سعر البيع" className="field"/></fieldset>)}<button disabled={busy} className="rounded-lg bg-emerald-300 px-4 py-2 text-sm font-bold text-[#062018]">{busy ? "جارٍ الاستلام…" : "تأكيد الاستلام"}</button></form>}{order.status === "pending" && canApprove && <div className="mt-3 flex gap-2"><button disabled={busy} onClick={() => void approveOrder(order, "approved")} className="rounded-lg bg-emerald-300 px-3 py-2 text-xs font-bold text-[#062018]">اعتماد</button><button disabled={busy} onClick={() => void approveOrder(order, "cancelled")} className="rounded-lg border border-rose-300/20 px-3 py-2 text-xs text-rose-200">إلغاء</button></div>}</article>)}</div>
+      <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5"><h3 className="font-bold text-white">الأوامر</h3>{loading ? <Empty>جارٍ التحميل…</Empty> : orders.length === 0 ? <Empty>لا توجد أوامر شراء.</Empty> : orders.map((order) => <article key={order.id} className="rounded-xl border border-white/[0.07] p-4"><div className="flex flex-wrap items-center gap-2"><b className="text-white">{order.order_number}</b><span className="rounded-full bg-white/5 px-2 py-1 text-xs text-slate-300">{statusLabel(order.status)}</span><span className="mr-auto text-sm text-emerald-200">{order.total_amount ?? "0"} SDG</span></div><p className="mt-2 text-sm text-slate-300">{order.suppliers.name} · متوقع: {dateLabel(order.expected_date)}</p><ul className="mt-2 space-y-1 text-xs text-slate-400">{order.purchase_order_items.map((item) => <li key={item.id}>{item.medicines.name_ar} — {item.quantity} × {item.unit_cost}</li>)}</ul>{order.status === "approved" && canApprove && <form onSubmit={(event) => void receiveOrder(event, order)} className="mt-4 space-y-3 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-4"><h4 className="text-sm font-bold text-white">استلام وإضافة للمخزون</h4><input name="invoice_number" maxLength={100} defaultValue={order.order_number} placeholder="رقم فاتورة المورد" className="field"/>{order.purchase_order_items.map((item) => <fieldset key={item.id} className="grid gap-2 rounded-lg border border-white/10 p-3 sm:grid-cols-3"><legend className="px-1 text-xs text-slate-300">{item.medicines.name_ar} · {item.quantity}</legend><input name={"batch_" + item.id} required maxLength={100} placeholder="رقم التشغيلة" className="field"/><input name={"expiry_" + item.id} type="date" className="field"/><input name={"price_" + item.id} required type="number" min="0.01" step="0.01" placeholder="سعر بيع الوحدة الأساسية" className="field"/></fieldset>)}<button disabled={busy} className="rounded-lg bg-emerald-300 px-4 py-2 text-sm font-bold text-[#062018]">{busy ? "جارٍ الاستلام…" : "تأكيد الاستلام"}</button></form>}{order.status === "pending" && canApprove && <div className="mt-3 flex gap-2"><button disabled={busy} onClick={() => void approveOrder(order, "approved")} className="rounded-lg bg-emerald-300 px-3 py-2 text-xs font-bold text-[#062018]">اعتماد</button><button disabled={busy} onClick={() => void approveOrder(order, "cancelled")} className="rounded-lg border border-rose-300/20 px-3 py-2 text-xs text-rose-200">إلغاء</button></div>}</article>)}</div>
     </section>}
 
     {section === "team" && <section className="grid gap-5 xl:grid-cols-2">

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { normalizeRole } from "@/lib/role-policy";
 import { can } from "@/lib/role-policy";
+import { toBaseQuantity } from "@/lib/sale-units";
 const auth = "\u0633\u062c\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u0623\u0648\u0644\u0627\u064b.";
 const missing = (e: unknown) => !!e && typeof e === "object" && "code" in e && e.code === "P2021";
 export async function GET() {
@@ -61,7 +62,16 @@ export async function POST(request: Request) {
       if (!value || typeof value !== "object") throw new Error("BAD");
       const row = value as Record<string, unknown>, id = typeof row.medicine_id === "string" ? row.medicine_id : "", qty = Number(row.quantity);
       if (!id || !Number.isSafeInteger(qty) || qty < 1 || qty > 1000) throw new Error("BAD");
-      items.set(id, (items.get(id) ?? 0) + qty);
+      // الوحدة المختارة تُحوَّل في الخادم؛ لا نثق بمعامل يرسله المتصفح.
+      let base = qty;
+      const unitId = typeof row.unit_id === "string" ? row.unit_id : "";
+      if (unitId) {
+        const unit = await prisma.medicine_units.findFirst({ where: { id: unitId, medicine_id: id, is_active: true }, select: { factor: true } });
+        const converted = unit ? toBaseQuantity(qty, unit.factor.toNumber()) : null;
+        if (converted === null) throw new Error("UNIT");
+        base = converted;
+      }
+      items.set(id, (items.get(id) ?? 0) + base);
     }
     const now = new Date(), today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     const sale = await prisma.$transaction(async tx => {
@@ -161,6 +171,7 @@ export async function POST(request: Request) {
   } catch (e) {
     if (missing(e)) return NextResponse.json({ error: "\u0627\u0644\u0645\u0628\u064a\u0639\u0627\u062a \u062a\u0646\u062a\u0638\u0631 \u0627\u0644\u062a\u0631\u062d\u064a\u0644 \u0627\u0644\u0645\u0631\u0627\u062c\u0639.", migrationRequired: true }, { status: 503 });
     if (e instanceof Error && e.message === "STOCK") return NextResponse.json({ error: "\u0627\u0644\u0645\u062e\u0632\u0648\u0646 \u063a\u064a\u0631 \u0643\u0627\u0641\u064d \u0623\u0648 \u062a\u063a\u064a\u0651\u0631. \u062d\u062f\u0651\u062b \u0627\u0644\u0635\u0641\u062d\u0629." }, { status: 409 });
+    if (e instanceof Error && e.message === "UNIT") return NextResponse.json({ error: "وحدة البيع غير صالحة لهذا الدواء. حدّث الصفحة." }, { status: 400 });
     if (e instanceof Error && e.message === "PAYMENT") return NextResponse.json({ error: "بيانات وسائل الدفع غير صالحة." }, { status: 400 });
     if (e instanceof Error && e.message === "PAYMENT_METHOD") return NextResponse.json({ error: "وسيلة الدفع غير موجودة أو غير مفعلة." }, { status: 400 });
     if (e instanceof Error && e.message === "PAYMENT_REFERENCE") return NextResponse.json({ error: "رقم العملية مطلوب ويمنع تكرار العملية داخل الوسيلة نفسها." }, { status: 409 });
