@@ -6,7 +6,8 @@ import { randomUUID } from "node:crypto";
 import { approvalPriority, responseDeadline } from "@/lib/approval-policy";
 
 export async function GET(request: Request) {
-  if (!await getCurrentUser()) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
   const term = new URL(request.url).searchParams.get("q")?.trim().slice(0, 100);
   const batches = await prisma.inventory.findMany({
     where: term ? { medicines: { name_ar: { contains: term, mode: "insensitive" } } } : {},
@@ -14,7 +15,9 @@ export async function GET(request: Request) {
     orderBy: [{ expiry_date: "asc" }, { last_updated: "desc" }],
     take: 300,
   });
-  return NextResponse.json({ batches });
+  // تكلفة الشراء لمن يملك تعديل الأدوية أو التقارير فقط.
+  const showCost = can(user.role, "medicine.edit") || can(user.role, "report.view");
+  return NextResponse.json({ batches: showCost ? batches : batches.map((batch) => ({ ...batch, cost_price: null })) });
 }
 
 export async function POST(request: Request) {

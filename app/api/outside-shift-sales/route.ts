@@ -2,12 +2,16 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { normalizeRole } from "@/lib/role-policy";
+import { WHOLESALE_ENABLED } from "@/lib/discount-policy";
 
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
   try {
-    const sales = await prisma.outside_shift_sales.findMany({ orderBy: { created_at: "desc" }, take: 300 });
+    const branches = normalizeRole(user.role) === "system_admin" ? null
+      : (await prisma.user_branches.findMany({ where: { user_id: user.id }, select: { branch_id: true } })).map((row) => row.branch_id);
+    const sales = await prisma.outside_shift_sales.findMany({ where: branches ? { branch_id: { in: branches } } : {}, orderBy: { created_at: "desc" }, take: 300 });
     return NextResponse.json({ sales });
   } catch {
     return NextResponse.json({ sales: [], migrationRequired: true }, { status: 503 });
@@ -20,6 +24,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json() as Record<string, unknown>;
     const saleId = typeof body.sale_id === "string" ? body.sale_id : "";
+    if (body.wholesale === true && !WHOLESALE_ENABLED) return NextResponse.json({ error: "البيع بالجملة موقوف حاليًا." }, { status: 409 });
     if (!saleId) return NextResponse.json({ error: "معرف الفاتورة مطلوب." }, { status: 400 });
     const sale = await prisma.sales.findUnique({ where: { id: saleId }, select: { id: true, shift_id: true, branch_id: true } });
     if (!sale) return NextResponse.json({ error: "الفاتورة غير موجودة." }, { status: 400 });

@@ -134,5 +134,19 @@ const low = alerts.data.alerts.find((x) => x.medicine_id === cheap.id && x.type 
 assert.equal(low?.suggested, 15, JSON.stringify(alerts.data));
 step("تنبيه النقص مع كمية الطلب المقترحة");
 
+const bulkItem = await insert("medicines", { name_ar: "دواء كمية" });
+await insert("inventory", { medicine_id: bulkItem.id, batch_number: "W1", quantity: 100, selling_price: 5, cost_price: 3 });
+// 60 حبة: الربح 120، سقف التجزئة 48 وسقف الجملة الموقوف 66.
+expect(await sale({ items: [{ medicine_id: bulkItem.id, quantity: 60 }], discount: 60, discount_reason: "جملة" }), 202);
+step("سقف الجملة موقوف");
+
+const stockView = await call(c, "GET", "/api/inventory");
+assert.ok(stockView.data.batches.length && stockView.data.batches.every((b) => b.cost_price === null));
+expect(await call(c, "GET", "/api/price-review"), 403);
+const review = await call(m, "GET", "/api/price-review");
+expect(review, 200);
+assert.equal(review.data.rows.find((r) => r.medicine_id === cheap.id)?.below_cost, true, JSON.stringify(review.data));
+step("التكلفة مخفية عن الكاشير، ومراجعة الأسعار تكشف البيع دون التكلفة");
+
 await db.end();
 console.log("كل الاختبارات نجحت");
