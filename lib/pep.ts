@@ -347,6 +347,9 @@ async function executeOne(permitId: string) {
           data: { status: "sent", approved_by: row.subject, approval_id: row.approval.id, decided_at: new Date() },
         });
         result = { entity: "supplier_returns", id: row.approval.entity_id };
+      } else if (actual.operation === "sale.discount") {
+        // لا تعديل هنا: الكاشير يكمل البيع، ومسار المبيعات يتحقق من الاعتماد ويستخدمه مرة واحدة.
+        result = { entity: "approvals", id: row.approval.id };
       } else if (actual.operation === "inventory.adjust") {
         const medicineId = String(actual.payload.medicine_id ?? "");
         const inventoryId = typeof actual.payload.inventory_id === "string" ? actual.payload.inventory_id : null;

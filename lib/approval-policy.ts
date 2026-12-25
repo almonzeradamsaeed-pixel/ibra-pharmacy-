@@ -17,6 +17,7 @@ const EXECUTABLE_OPERATIONS = new Set([
   "customer_return.execute",
   "supplier_return.execute",
   "inventory.adjust",
+  "sale.discount",
 ]);
 
 const RESPONSE_SLA_MS: Record<ApprovalPriority, number> = {

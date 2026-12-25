@@ -6,7 +6,13 @@ import { getCurrentUser } from "@/lib/current-user";
 import { normalizeRole } from "@/lib/role-policy";
 import { can } from "@/lib/role-policy";
 import { toBaseQuantity } from "@/lib/sale-units";
+import { DISCOUNT_APPROVAL_TTL_MS, sameDiscountRequest } from "@/lib/discount-approval";
+import { approvalPriority, responseDeadline } from "@/lib/approval-policy";
 const auth = "\u0633\u062c\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u0623\u0648\u0644\u0627\u064b.";
+// يُرمى لإلغاء المعاملة (فلا يُخصم المخزون)، ثم يُحفظ طلب الموافقة خارجها حتى لا يُلغى معها.
+class DiscountNeedsApproval extends Error {
+  constructor(readonly payload: Prisma.InputJsonObject) { super("DISCOUNT_NEEDS_APPROVAL"); }
+}
 const missing = (e: unknown) => !!e && typeof e === "object" && "code" in e && e.code === "P2021";
 export async function GET() {
   if (!await getCurrentUser()) return NextResponse.json({ error: auth }, { status: 401 });
@@ -99,26 +105,35 @@ export async function POST(request: Request) {
       if (!Number.isFinite(requestedDiscount) || requestedDiscount < 0 || requestedDiscount > total.toNumber()) throw new Error("DISCOUNT");
       const grossProfit = lines.reduce((sum, line) => sum.plus(line.unit_price.minus(line.unit_cost).mul(line.quantity)), new Prisma.Decimal(0));
       const discountLimit = grossProfit.mul(new Prisma.Decimal("0.40"));
-      const approvedDiscountId: string | null = null;
+      let approvedDiscountId: string | null = null;
       const discount = new Prisma.Decimal(requestedDiscount.toFixed(2));
       if (discount.gt(discountLimit)) {
         if (!discountReason) throw new Error("DISCOUNT_REASON");
-        const entityId = randomUUID();
-        const approval = await tx.approvals.create({
-          data: {
-            requested_by: user.id,
-            entity_type: "sale_discount",
-            entity_id: entityId,
-            action: "sale.discount",
-            status: "pending",
-            request_data: {
-              summary: "اعتماد خصم يتجاوز الحد المسموح",
-              operation: "sale.discount",
-              payload: { requested_discount: discount.toFixed(2), discount_limit: discountLimit.toFixed(2), discount_reason: discountReason, sale_total: total.toFixed(2), items: lines },
+        const approvalId = typeof body.discount_approval_id === "string" ? body.discount_approval_id : "";
+        const prior = approvalId ? await tx.approvals.findUnique({ where: { id: approvalId } }) : null;
+        const priorData = prior?.request_data && typeof prior.request_data === "object" && !Array.isArray(prior.request_data) ? prior.request_data : null;
+        const matches = !!prior && prior.action === "sale.discount" && prior.requested_by === user.id &&
+          sameDiscountRequest(priorData?.payload, { discount: discount.toFixed(2), total: total.toFixed(2), lines });
+        if (matches && prior.status === "rejected") throw new Error("DISCOUNT_REJECTED");
+        if (matches && prior.status === "pending") throw new Error(`DISCOUNT_PENDING:${prior.id}`);
+        const fresh = matches && prior.status === "approved" && !!prior.approved_by && prior.approved_by !== user.id &&
+          !!prior.decided_at && Date.now() - prior.decided_at.getTime() <= DISCOUNT_APPROVAL_TTL_MS &&
+          !await tx.sales.findFirst({ where: { discount_approval_id: prior.id }, select: { id: true } });
+        if (!fresh) {
+          throw new DiscountNeedsApproval({
+            summary: `اعتماد خصم ${discount.toFixed(2)} على فاتورة ${total.toFixed(2)}`,
+            operation: "sale.discount",
+            payload: {
+              branch_id: membership.branch_id,
+              requested_discount: discount.toFixed(2),
+              discount_limit: discountLimit.toFixed(2),
+              discount_reason: discountReason,
+              sale_total: total.toFixed(2),
+              items: lines.map((line) => ({ medicine_id: line.medicine_id, inventory_id: line.inventory_id, quantity: line.quantity, unit_price: line.unit_price.toFixed(2) })),
             },
-          },
-        });
-        throw new Error(`DISCOUNT_APPROVAL:${approval.id}`);
+          });
+        }
+        approvedDiscountId = prior.id;
       }
       const finalTotal = total.minus(discount);
       const receipt_number = "S-" + now.toISOString().slice(0,10).replaceAll("-","") + "-" + randomUUID().slice(0,6).toUpperCase();
@@ -178,7 +193,27 @@ export async function POST(request: Request) {
     if (e instanceof Error && e.message === "PAYMENT_TOTAL") return NextResponse.json({ error: "مجموع المدفوعات يجب أن يساوي إجمالي الفاتورة." }, { status: 400 });
     if (e instanceof Error && e.message === "DISCOUNT") return NextResponse.json({ error: "قيمة الخصم غير صالحة." }, { status: 400 });
     if (e instanceof Error && e.message === "DISCOUNT_REASON") return NextResponse.json({ error: "سبب الخصم مطلوب للخصم الذي يتجاوز الحد المسموح." }, { status: 400 });
-    if (e instanceof Error && e.message.startsWith("DISCOUNT_APPROVAL:")) return NextResponse.json({ approval_id: e.message.split(":")[1], status: "pending", error: "الخصم يتجاوز الحد المسموح ويتطلب موافقة المدير." }, { status: 202 });
+    if (e instanceof DiscountNeedsApproval) {
+      try {
+        const approval = await prisma.approvals.create({
+          data: {
+            requested_by: user.id,
+            entity_type: "sale_discount",
+            entity_id: randomUUID(),
+            action: "sale.discount",
+            status: "pending",
+            priority: approvalPriority("urgent"),
+            response_due_at: responseDeadline("urgent"),
+            request_data: e.payload,
+          },
+        });
+        return NextResponse.json({ approval_id: approval.id, status: "pending" }, { status: 202 });
+      } catch {
+        return NextResponse.json({ error: "تعذر تسجيل طلب موافقة الخصم." }, { status: 503 });
+      }
+    }
+    if (e instanceof Error && e.message.startsWith("DISCOUNT_PENDING:")) return NextResponse.json({ approval_id: e.message.split(":")[1], status: "pending" }, { status: 202 });
+    if (e instanceof Error && e.message === "DISCOUNT_REJECTED") return NextResponse.json({ error: "رفض المدير هذا الخصم." }, { status: 409 });
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return NextResponse.json({ error: "رقم العملية مكرر داخل وسيلة الدفع نفسها." }, { status: 409 });
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2034") return NextResponse.json({ error: "\u062a\u0639\u0627\u0631\u0636 \u062a\u0639\u062f\u064a\u0644\u0627\u062a \u0645\u062e\u0632\u0648\u0646. \u062d\u0627\u0648\u0644 \u0645\u062c\u062f\u062f\u0627\u064b." }, { status: 409 });
     return NextResponse.json({ error: "\u0641\u0634\u0644 \u062d\u0641\u0638 \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629." }, { status: 400 });
