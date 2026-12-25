@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { hashChainReceipt } from "@/lib/capabilities";
 
 export async function appendSecurityEvent(tx: Prisma.TransactionClient, input: { chainId: string; invocationId: string; eventType: string; actorId?: string | null; payload: Record<string, unknown> }) {
-  await tx.$queryRaw<Array<{ locked: unknown }>>(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('pharmadol_security_event_chain')) AS locked`);
+  await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('pharmadol_security_event_chain'))`);
   const previous = await tx.security_events.findFirst({ orderBy: [{ created_at: "desc" }, { id: "desc" }], select: { current_hash: true } });
   const id = randomUUID();
   const createdAt = new Date();

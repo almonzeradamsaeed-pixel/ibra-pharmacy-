@@ -17,7 +17,7 @@ function asPermit(row: { permit_id: string; approval_id: string; digest: string;
 }
 
 function lockReceiptChain(tx: Prisma.TransactionClient) {
-  return tx.$queryRaw<Array<{ locked: unknown }>>(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('pharmadol_pep_receipts')) AS locked`);
+  return tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('pharmadol_pep_receipts'))`);
 }
 
 async function addReceipt(tx: Prisma.TransactionClient, input: { permitId: string; outcome: "success" | "failure" | "not_attempted"; result: Record<string, unknown> | null }) {
