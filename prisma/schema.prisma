@@ -415,6 +415,7 @@ model users {
   approvals_approvals_approved_byTousers             approvals[]         @relation("approvals_approved_byTousers")
   approvals_approvals_requested_byTousers            approvals[]         @relation("approvals_requested_byTousers")
   audit_log                                          audit_log[]
+  discount_policies                                  discount_policies[]
   expenses                                           expenses[]          @relation("expenses_recorder")
   fund_transfers                                     fund_transfers[]
   medicine_units                                     medicine_units[]
@@ -1073,4 +1074,19 @@ model medicine_price_comparisons {
 
   @@index([created_at(sort: Desc)], map: "idx_medicine_price_comparisons_created")
   @@index([recorded_by, created_at(sort: Desc)], map: "idx_medicine_price_comparisons_user_created")
+}
+
+/// سقف الخصم المسموح بلا موافقة مدير: نسبة للتجزئة، ونسبة أعلى (عادة) للجملة عندما تبلغ كمية الفاتورة
+/// (بالوحدة الأساسية) bulk_min_quantity فأكثر. كل تغيير يُسجَّل كصف جديد (سجل تاريخي)؛ الصف الأحدث هو النافذ.
+/// لا صف بعد = القيم الافتراضية (تجزئة 40%، جملة من 50 قطعة فأكثر بسقف 55%) كما كانت قبل هذه الميزة.
+model discount_policies {
+  id                          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  retail_discount_cap_percent Decimal   @default(40) @db.Decimal(5, 2)
+  bulk_min_quantity           Int       @default(50)
+  bulk_discount_cap_percent   Decimal   @default(55) @db.Decimal(5, 2)
+  updated_by                  String?   @db.Uuid
+  updated_at                  DateTime? @default(now()) @db.Timestamptz(6)
+  users                       users?    @relation(fields: [updated_by], references: [id], onUpdate: NoAction)
+
+  @@index([updated_at(sort: Desc)], map: "idx_discount_policies_updated")
 }

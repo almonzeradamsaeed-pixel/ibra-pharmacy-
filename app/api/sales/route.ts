@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/current-user";
 import { normalizeRole } from "@/lib/role-policy";
 import { can } from "@/lib/role-policy";
 import { toBaseQuantity } from "@/lib/sale-units";
+import { getActiveDiscountPolicy, discountCapFraction } from "@/lib/discount-policy";
 import { DISCOUNT_APPROVAL_TTL_MS, sameDiscountRequest } from "@/lib/discount-approval";
 import { approvalPriority, responseDeadline } from "@/lib/approval-policy";
 const auth = "\u0633\u062c\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u0623\u0648\u0644\u0627\u064b.";
@@ -79,6 +80,10 @@ export async function POST(request: Request) {
       }
       items.set(id, (items.get(id) ?? 0) + base);
     }
+    // سقف الخصم يعتمد على إجمالي كمية الفاتورة بالوحدة الأساسية: سقف الجملة الأعلى يسري تلقائيًا
+    // عند بلوغ الحد الأدنى المحدد في سياسة الخصم، دون حاجة لموافقة مدير حتى ذلك السقف.
+    const totalBaseQuantity = [...items.values()].reduce((sum, qty) => sum + qty, 0);
+    const discountPolicy = await getActiveDiscountPolicy();
     const now = new Date(), today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     const sale = await prisma.$transaction(async tx => {
       const lines: Array<{ medicine_id: string; inventory_id: string; quantity: number; unit_price: Prisma.Decimal; unit_cost: Prisma.Decimal; line_total: Prisma.Decimal }> = [];
@@ -104,7 +109,7 @@ export async function POST(request: Request) {
       const discountReason = typeof body.discount_reason === "string" ? body.discount_reason.trim().slice(0, 500) : "";
       if (!Number.isFinite(requestedDiscount) || requestedDiscount < 0 || requestedDiscount > total.toNumber()) throw new Error("DISCOUNT");
       const grossProfit = lines.reduce((sum, line) => sum.plus(line.unit_price.minus(line.unit_cost).mul(line.quantity)), new Prisma.Decimal(0));
-      const discountLimit = grossProfit.mul(new Prisma.Decimal("0.40"));
+      const discountLimit = grossProfit.mul(discountCapFraction(discountPolicy, totalBaseQuantity));
       let approvedDiscountId: string | null = null;
       const discount = new Prisma.Decimal(requestedDiscount.toFixed(2));
       if (discount.gt(discountLimit)) {
