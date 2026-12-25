@@ -28,8 +28,13 @@ export async function POST(request: Request) {
     }
     const problem = passwordProblem(body.password, username);
     if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    // بلا عضوية فرع لا يستطيع الموظف البيع ولا استلام وردية.
+    const branchId = typeof body.branchId === "string" ? body.branchId : "";
+    if (branchId && !await prisma.branches.findUnique({ where: { id: branchId }, select: { id: true } })) {
+      return NextResponse.json({ error: "الفرع غير موجود." }, { status: 400 });
+    }
     const created = await prisma.users.create({
-      data: { username, full_name: fullName, role, password_hash: await bcrypt.hash(body.password as string, 12) },
+      data: { username, full_name: fullName, role, password_hash: await bcrypt.hash(body.password as string, 12), ...(branchId ? { user_branches: { create: { branch_id: branchId, is_primary: true } } } : {}) },
       select: { id: true, username: true, role: true },
     });
     await prisma.audit_log.create({ data: { user_id: admin.id, action: "security.user_created", table_name: "users", record_id: created.id, new_data: { username, role } } });

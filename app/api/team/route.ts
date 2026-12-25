@@ -24,5 +24,5 @@ export async function GET() {
     }),
     prisma.roles.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, description: true } }),
   ]);
-  return NextResponse.json({ users: manager ? users : users.map((u) => ({ ...u, username: "", last_login: null })), branches, roles });
+  return NextResponse.json({ users: manager ? users : users.map((u) => ({ ...u, username: "", last_login: null })), branches, roles, currentUserId: current.id, canManageUsers: can(current.role, "system.manage") });
 }
