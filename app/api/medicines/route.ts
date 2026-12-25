@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { can } from "@/lib/role-policy";
@@ -14,20 +15,39 @@ function optionalText(value: unknown, max: number) {
 export async function GET(request: Request) {
   if (!await getCurrentUser()) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
   const term = new URL(request.url).searchParams.get("q")?.trim().slice(0, 100);
-  const medicines = await prisma.medicines.findMany({
-    where: {
-      is_active: true,
-      ...(term ? { OR: [
-        { name_ar: { contains: term, mode: "insensitive" as const } },
-        { name_en: { contains: term, mode: "insensitive" as const } },
-        { barcode: { contains: term, mode: "insensitive" as const } },
-      ] } : {}),
-    },
-    orderBy: { name_ar: "asc" },
-    take: 200,
-    include: { suppliers: { select: { id: true, name: true } } },
-  });
-  return NextResponse.json({ medicines });
+  const where = {
+    is_active: true,
+    ...(term ? { OR: [
+      { name_ar: { contains: term, mode: "insensitive" as const } },
+      { name_en: { contains: term, mode: "insensitive" as const } },
+      { barcode: { contains: term, mode: "insensitive" as const } },
+    ] } : {}),
+  };
+  try {
+    const medicines = await prisma.medicines.findMany({
+      where,
+      orderBy: { name_ar: "asc" },
+      take: 200,
+      include: {
+        suppliers: { select: { id: true, name: true } },
+        // وحدات البيع (حبة/شريط/علبة): يُضاف تدريجيًا، لذا قد لا يكون ترحيل الجدول مطبقًا بعد على كل بيئة.
+        medicine_units: { where: { is_active: true }, orderBy: { factor: "asc" } },
+      },
+    });
+    return NextResponse.json({ medicines });
+  } catch (error) {
+    // الجدول الجديد (medicine_units) قد لا يكون مُرحَّلاً بعد في هذه البيئة؛ لا نكسر صفحة الأدوية بسببه.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2021") {
+      const medicines = await prisma.medicines.findMany({
+        where,
+        orderBy: { name_ar: "asc" },
+        take: 200,
+        include: { suppliers: { select: { id: true, name: true } } },
+      });
+      return NextResponse.json({ medicines, unitsMigrationPending: true });
+    }
+    throw error;
+  }
 }
 
 export async function POST(request: Request) {

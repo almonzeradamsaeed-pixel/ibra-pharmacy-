@@ -184,6 +184,7 @@ model medicines {
   reorder_level          Int                      @default(0)
   inventory              inventory[]
   medicine_price_history medicine_price_history[]
+  medicine_units         medicine_units[]
   suppliers              suppliers?               @relation(fields: [default_supplier_id], references: [id], onUpdate: NoAction)
   purchase_order_items   purchase_order_items[]
   purchases              purchases[]
@@ -197,6 +198,27 @@ model medicines {
   @@index([active_ingredient], map: "idx_medicines_active_ingredient")
   @@index([barcode], map: "idx_medicines_barcode")
   @@index([name_ar], map: "idx_medicines_name_ar")
+}
+
+/// وحدات بيع الدواء (حبة/شريط/علبة...). "factor" هو عدد الوحدة الأساسية (أصغر وحدة، عادة حبة) داخل وحدة البيع هذه.
+/// صف الوحدة الأساسية نفسه يُسجَّل بـ factor=1 و is_base_unit=true. الكميات في purchases/sale_items/inventory تبقى بالوحدة الأساسية كما هي؛
+/// هذا الجدول إضافي فقط ولا يغيّر معناها.
+model medicine_units {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  medicine_id  String    @db.Uuid
+  unit_name    String    @db.VarChar(50)
+  factor       Decimal   @default(1) @db.Decimal(12, 3)
+  is_base_unit Boolean   @default(false)
+  barcode      String?   @db.VarChar(100)
+  is_active    Boolean   @default(true)
+  created_by   String?   @db.Uuid
+  created_at   DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime? @default(now()) @db.Timestamptz(6)
+  medicines    medicines @relation(fields: [medicine_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users        users?    @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+
+  @@unique([medicine_id, unit_name])
+  @@index([medicine_id], map: "idx_medicine_units_medicine")
 }
 
 model permissions {
@@ -395,6 +417,7 @@ model users {
   audit_log                                          audit_log[]
   expenses                                           expenses[]          @relation("expenses_recorder")
   fund_transfers                                     fund_transfers[]
+  medicine_units                                     medicine_units[]
   purchase_orders_purchase_orders_approved_byTousers purchase_orders[]   @relation("purchase_orders_approved_byTousers")
   purchase_orders_purchase_orders_created_byTousers  purchase_orders[]   @relation("purchase_orders_created_byTousers")
   purchases                                          purchases[]
