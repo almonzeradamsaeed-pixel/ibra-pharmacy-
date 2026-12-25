@@ -119,5 +119,20 @@ expect(await call(null, "POST", "/api/auth/login", { username: "newuser", passwo
 expect(await call(c, "POST", "/api/users", { username: "x-user", fullName: "x", password: "Another-Passw0rd-9", role: "system_admin" }), 403);
 step("إنشاء المستخدم للمدير فقط");
 
+const cheap = await insert("medicines", { name_ar: "دواء دون التكلفة", reorder_level: 20 });
+await insert("inventory", { medicine_id: cheap.id, batch_number: "C1", quantity: 5, selling_price: 2, cost_price: 3 });
+const below = await sale({ items: [{ medicine_id: cheap.id, quantity: 1 }] });
+expect(below, 202);
+const list = await call(c, "GET", "/api/sales");
+expect(list, 200);
+assert.ok(list.data.sales.length && list.data.sales.every((s) => s.sale_items.every((i) => i.unit_cost === undefined)));
+step("البيع دون التكلفة ينتظر المدير، والتكلفة مخفية عن الكاشير");
+
+const alerts = await call(c, "GET", "/api/alerts");
+expect(alerts, 200);
+const low = alerts.data.alerts.find((x) => x.medicine_id === cheap.id && x.type === "low");
+assert.equal(low?.suggested, 15, JSON.stringify(alerts.data));
+step("تنبيه النقص مع كمية الطلب المقترحة");
+
 await db.end();
 console.log("كل الاختبارات نجحت");

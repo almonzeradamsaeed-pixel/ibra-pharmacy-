@@ -52,7 +52,7 @@ export async function PATCH(request: Request) {
     const record = await prisma.outside_shift_sales.findUnique({ where: { id } });
     if (!record || record.status !== "pending") return NextResponse.json({ error: "لا توجد عملية معلقة بهذا المعرف." }, { status: 404 });
     const activeShift = await prisma.shifts.findFirst({
-      where: { id: record.shift_id ?? undefined, status: "open", responsible_user_id: user.id },
+      where: { id: record.shift_id ?? undefined, branch_id: record.branch_id ?? undefined, status: "open", responsible_user_id: user.id },
       select: { id: true },
     });
     if (!activeShift) return NextResponse.json({ error: "الموظف ليس مسؤول الوردية المؤكدة." }, { status: 403 });

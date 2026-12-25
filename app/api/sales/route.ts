@@ -15,11 +15,19 @@ class DiscountNeedsApproval extends Error {
   constructor(readonly payload: Prisma.InputJsonObject) { super("DISCOUNT_NEEDS_APPROVAL"); }
 }
 const missing = (e: unknown) => !!e && typeof e === "object" && "code" in e && e.code === "P2021";
+function visibleSale<T extends { sale_items: Array<{ unit_cost: unknown }> }>(sale: T, role: string) {
+  if (can(role, "report.view")) return sale;
+  return { ...sale, sale_items: sale.sale_items.map((item) => ({ ...item, unit_cost: undefined })) };
+}
 export async function GET() {
-  if (!await getCurrentUser()) return NextResponse.json({ error: auth }, { status: 401 });
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: auth }, { status: 401 });
   try {
-    const sales = await prisma.sales.findMany({ orderBy: { sold_at: "desc" }, take: 100, include: { sale_items: { include: { medicines: { select: { name_ar: true } } } } } });
-    return NextResponse.json({ sales, ready: true });
+    // غير مدير النظام يرى فروعه فقط، وتكلفة الشراء لا تظهر إلا لمن يملك صلاحية التقارير.
+    const branches = normalizeRole(user.role) === "system_admin" ? null
+      : (await prisma.user_branches.findMany({ where: { user_id: user.id }, select: { branch_id: true } })).map((row) => row.branch_id);
+    const sales = await prisma.sales.findMany({ where: branches ? { branch_id: { in: branches } } : {}, orderBy: { sold_at: "desc" }, take: 100, include: { sale_items: { include: { medicines: { select: { name_ar: true } } } } } });
+    return NextResponse.json({ sales: sales.map((sale) => visibleSale(sale, user.role)), ready: true });
   } catch (e) {
     if (missing(e)) return NextResponse.json({ sales: [], ready: false });
     return NextResponse.json({ error: "\u062a\u0639\u0630\u0651\u0631 \u062c\u0644\u0628 \u0627\u0644\u0645\u0628\u064a\u0639\u0627\u062a." }, { status: 503 });
@@ -39,7 +47,8 @@ export async function POST(request: Request) {
         where: { request_key: requestKey },
         include: { sale_items: { include: { medicines: { select: { name_ar: true } } } } },
       });
-      if (existing) return NextResponse.json({ sale: existing, replayed: true }, { status: 200 });
+      if (existing && existing.cashier_id !== user.id) return NextResponse.json({ error: "مفتاح الطلب مستخدم. حدّث الصفحة." }, { status: 409 });
+      if (existing) return NextResponse.json({ sale: visibleSale(existing, user.role), replayed: true }, { status: 200 });
     }
     const membership = await prisma.user_branches.findFirst({
       where: { user_id: user.id },
@@ -80,9 +89,7 @@ export async function POST(request: Request) {
       }
       items.set(id, (items.get(id) ?? 0) + base);
     }
-    // سقف الخصم يعتمد على إجمالي كمية الفاتورة بالوحدة الأساسية: سقف الجملة الأعلى يسري تلقائيًا
-    // عند بلوغ الحد الأدنى المحدد في سياسة الخصم، دون حاجة لموافقة مدير حتى ذلك السقف.
-    const totalBaseQuantity = [...items.values()].reduce((sum, qty) => sum + qty, 0);
+    // سقف الخصم يُحسب لكل دواء بكميته هو، حتى لا ترفع أصناف رخيصة كثيرة سقف صنف آخر إلى سقف الجملة.
     const discountPolicy = await getActiveDiscountPolicy();
     const now = new Date(), today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     const sale = await prisma.$transaction(async tx => {
@@ -108,12 +115,17 @@ export async function POST(request: Request) {
       const requestedDiscount = Number(body.discount ?? 0);
       const discountReason = typeof body.discount_reason === "string" ? body.discount_reason.trim().slice(0, 500) : "";
       if (!Number.isFinite(requestedDiscount) || requestedDiscount < 0 || requestedDiscount > total.toNumber()) throw new Error("DISCOUNT");
-      const grossProfit = lines.reduce((sum, line) => sum.plus(line.unit_price.minus(line.unit_cost).mul(line.quantity)), new Prisma.Decimal(0));
-      const discountLimit = grossProfit.mul(discountCapFraction(discountPolicy, totalBaseQuantity));
+      const discountLimit = lines.reduce((sum, line) => {
+        const profit = Prisma.Decimal.max(line.unit_price.minus(line.unit_cost).mul(line.quantity), 0);
+        return sum.plus(profit.mul(discountCapFraction(discountPolicy, items.get(line.medicine_id) ?? 0)));
+      }, new Prisma.Decimal(0));
+      const totalCost = lines.reduce((sum, line) => sum.plus(line.unit_cost.mul(line.quantity)), new Prisma.Decimal(0));
       let approvedDiscountId: string | null = null;
       const discount = new Prisma.Decimal(requestedDiscount.toFixed(2));
-      if (discount.gt(discountLimit)) {
-        if (!discountReason) throw new Error("DISCOUNT_REASON");
+      // «ق»: البيع بأقل من التكلفة يحتاج موافقة، ولو بلا خصم.
+      const belowCost = lines.some((line) => line.unit_price.lt(line.unit_cost)) || total.minus(discount).lt(totalCost);
+      if (discount.gt(discountLimit) || belowCost) {
+        if (discount.gt(discountLimit) && !discountReason) throw new Error("DISCOUNT_REASON");
         const approvalId = typeof body.discount_approval_id === "string" ? body.discount_approval_id : "";
         const prior = approvalId ? await tx.approvals.findUnique({ where: { id: approvalId } }) : null;
         const priorData = prior?.request_data && typeof prior.request_data === "object" && !Array.isArray(prior.request_data) ? prior.request_data : null;
@@ -126,13 +138,13 @@ export async function POST(request: Request) {
           !await tx.sales.findFirst({ where: { discount_approval_id: prior.id }, select: { id: true } });
         if (!fresh) {
           throw new DiscountNeedsApproval({
-            summary: `اعتماد خصم ${discount.toFixed(2)} على فاتورة ${total.toFixed(2)}`,
+            summary: `${belowCost ? "بيع بأقل من التكلفة: " : ""}اعتماد خصم ${discount.toFixed(2)} على فاتورة ${total.toFixed(2)}`,
             operation: "sale.discount",
             payload: {
               branch_id: membership.branch_id,
               requested_discount: discount.toFixed(2),
               discount_limit: discountLimit.toFixed(2),
-              discount_reason: discountReason,
+              discount_reason: discountReason || "بيع بأقل من التكلفة",
               sale_total: total.toFixed(2),
               items: lines.map((line) => ({ medicine_id: line.medicine_id, inventory_id: line.inventory_id, quantity: line.quantity, unit_price: line.unit_price.toFixed(2) })),
             },
@@ -174,7 +186,7 @@ export async function POST(request: Request) {
           splitRows.push({ method, amount: finalTotal, reference: reference || null });
         }
         const primaryMethod = splitRows[0].method.code;
-        const created = await tx.sales.create({ data: { request_key: requestKey, receipt_number, cashier_id: user.id, branch_id: membership?.branch_id ?? null, shift_id: shift?.id ?? null, subtotal: total, discount, total: finalTotal, discount_reason: discount.isZero() ? null : discountReason || null, discount_approval_id: approvedDiscountId, payment_method: primaryMethod, payment_split: splitRows.length > 1, sale_items: { createMany: { data: lines } } }, include: { sale_items: { include: { medicines: { select: { name_ar: true } } } } } });
+        const created = await tx.sales.create({ data: { request_key: requestKey, receipt_number, cashier_id: user.id, branch_id: membership?.branch_id ?? null, shift_id: shift?.id ?? null, subtotal: total, discount, total: finalTotal, discount_reason: discount.isZero() && !approvedDiscountId ? null : discountReason || null, discount_approval_id: approvedDiscountId, payment_method: primaryMethod, payment_split: splitRows.length > 1, sale_items: { createMany: { data: lines } } }, include: { sale_items: { include: { medicines: { select: { name_ar: true } } } } } });
         await tx.sale_payments.createMany({
           data: splitRows.map((row) => ({
             sale_id: created.id,
@@ -187,7 +199,7 @@ export async function POST(request: Request) {
         await tx.audit_log.create({ data: { user_id: user.id, action: "sale.create", table_name: "sales", record_id: created.id, new_data: { receipt_number, total: total.toFixed(2), payment_split: splitRows.length > 1, payments: splitRows.map((row) => ({ method: row.method.code, amount: row.amount.toFixed(2), operation_reference: row.reference })) } } });
       return created;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 20000 });
-    return NextResponse.json({ sale }, { status: 201 });
+    return NextResponse.json({ sale: visibleSale(sale, user.role) }, { status: 201 });
   } catch (e) {
     if (missing(e)) return NextResponse.json({ error: "\u0627\u0644\u0645\u0628\u064a\u0639\u0627\u062a \u062a\u0646\u062a\u0638\u0631 \u0627\u0644\u062a\u0631\u062d\u064a\u0644 \u0627\u0644\u0645\u0631\u0627\u062c\u0639.", migrationRequired: true }, { status: 503 });
     if (e instanceof Error && e.message === "STOCK") return NextResponse.json({ error: "\u0627\u0644\u0645\u062e\u0632\u0648\u0646 \u063a\u064a\u0631 \u0643\u0627\u0641\u064d \u0623\u0648 \u062a\u063a\u064a\u0651\u0631. \u062d\u062f\u0651\u062b \u0627\u0644\u0635\u0641\u062d\u0629." }, { status: 409 });
