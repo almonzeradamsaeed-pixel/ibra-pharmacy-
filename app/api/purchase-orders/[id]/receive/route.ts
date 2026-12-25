@@ -84,7 +84,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
             invoice_number: invoice || order.order_number,
             quantity: item.quantity,
             unit_price: cost,
-            total_price: cost.mul(item.quantity),
             batch_number: detail.batch_number,
             expiry_date,
             created_by: user.id

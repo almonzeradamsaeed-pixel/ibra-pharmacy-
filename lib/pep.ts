@@ -243,7 +243,7 @@ async function executeOne(permitId: string) {
           await tx.purchases.update({
             where: { id: purchaseId },
             data: {
-              ...(Number.isSafeInteger(quantity) && quantity > 0 && Number.isFinite(unitPrice) ? { quantity, total_price: new Prisma.Decimal(unitPrice.toFixed(2)).mul(quantity) } : {}),
+              ...(Number.isSafeInteger(quantity) && quantity > 0 && Number.isFinite(unitPrice) ? { quantity } : {}),
               ...(Number.isFinite(unitPrice) && unitPrice >= 0 ? { unit_price: new Prisma.Decimal(unitPrice.toFixed(2)) } : {}),
               ...(batchNumber !== undefined ? { batch_number: batchNumber } : {}),
               ...(expiryDate !== undefined && !Number.isNaN(expiryDate.getTime()) ? { expiry_date: expiryDate } : {}),

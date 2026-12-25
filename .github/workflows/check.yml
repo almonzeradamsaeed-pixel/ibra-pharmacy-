@@ -32,7 +32,12 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run build
       # قاعدة مؤقتة تُحذف بانتهاء الفحص؛ المفاتيح تُولَّد لكل تشغيل.
-      - run: npx prisma db push
+      # db push لا ينشئ الأعمدة المحسوبة، لذا نولّد SQL ونحوّلها إلى GENERATED.
+      - name: create throwaway database
+        run: |
+          npx prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /tmp/schema.sql
+          sed -i -E 's/DEFAULT (\(\(quantity\)::numeric \* unit_(cost|price)\))/GENERATED ALWAYS AS \1 STORED/' /tmp/schema.sql
+          psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f /tmp/schema.sql
       - name: end-to-end
         run: |
           export AUTH_SECRET=$(openssl rand -hex 32)

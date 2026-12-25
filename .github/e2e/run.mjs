@@ -105,6 +105,14 @@ assert.equal(Number(po.data.order.purchase_order_items[0].unit_cost), 3);
 expect(await order(31.01), 400);
 step("الشراء بالشريط يتحول للحبة، ويرفض السعر غير القابل للقسمة");
 
+const orderId = po.data.order.id;
+expect(await call(m, "PATCH", `/api/purchase-orders/${orderId}`, { status: "approved" }), 200);
+const itemId = po.data.order.purchase_order_items[0].id;
+expect(await call(m, "POST", `/api/purchase-orders/${orderId}/receive`, { invoice_number: "INV-1", items: [{ purchase_order_item_id: itemId, batch_number: "B2", expiry_date: "2030-01-01", selling_price: 5 }] }), 200);
+assert.equal((await one("select quantity from inventory where batch_number='B2'")).quantity, 30);
+assert.equal(Number((await one("select total_price from purchases where invoice_number='INV-1'")).total_price), 90);
+step("استلام أمر الشراء يضيف المخزون ويحسب الإجمالي");
+
 const created = await call(a, "POST", "/api/users", { username: "newuser", fullName: "مستخدم جديد", password: "Another-Passw0rd-9", role: "employee", branchId: branch.id });
 expect(created, 201);
 expect(await call(null, "POST", "/api/auth/login", { username: "newuser", password: "Another-Passw0rd-9" }), 200);
