@@ -192,6 +192,23 @@ expect(await upload(c), 403);
 const preview = await upload(m);
 expect(preview, 200);
 assert.deepEqual(preview.data.rows.map((r) => [r.status, r.medicine_id, r.price]), [["matched", medicine.id, 12.5], ["not_found", "", 4]]);
+// PDF نصي صغير: سطر عناوين وصف واحد.
+const pdfText = [["medicine_name", 50, 700], ["unit_price", 300, 700], ["Unknown item", 50, 670], ["7", 300, 670]].map(([text, x, y]) => `BT /F1 12 Tf ${x} ${y} Td (${text}) Tj ET`).join("\n");
+const pdf = `%PDF-1.4
+1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj
+2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj
+3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>> endobj
+4 0 obj <</Length ${pdfText.length}>> stream
+${pdfText}
+endstream endobj
+5 0 obj <</Type/Font/Subtype/Type1/BaseFont/Helvetica>> endobj
+trailer <</Root 1 0 R>>
+%%EOF`;
+const pdfForm = new FormData();
+pdfForm.set("file", new File([pdf], "list.pdf", { type: "application/pdf" }));
+const pdfRes = await fetch(BASE + "/api/price-list", { method: "POST", headers: { origin: BASE, cookie: m }, body: pdfForm });
+assert.equal(pdfRes.status, 200);
+assert.deepEqual((await pdfRes.json()).rows.map((r) => [r.name, r.price]), [["Unknown item", 7]]);
 const quote = { items: [{ medicine_id: medicine.id, supplier_id: supplier.id, unit_price: 12.5 }] };
 expect(await call(c, "POST", "/api/supplier-quotes", quote), 403);
 expect(await call(m, "POST", "/api/supplier-quotes", quote), 201);

@@ -1,18 +1,13 @@
 import ExcelJS from "exceljs";
+import { readPdfLines } from "@/lib/pdf-table";
+import { HEADERS, headerIndex, toTable } from "@/lib/table-layout";
 
-// قراءة قائمة أسعار مورد (CSV أو XLSX) ومطابقتها مع دليل الأدوية. لا تكتب شيئًا.
+// قراءة قائمة أسعار مورد (CSV أو XLSX أو PDF نصي) ومطابقتها مع دليل الأدوية. لا تكتب شيئًا.
 
 export const MAX_PRICE_ROWS = 500;
 
 export type PriceRow = { row: number; name: string; price: number | null; currency: string; unit: string };
 export type CatalogMedicine = { id: string; name_ar: string; name_en: string | null; strength: string | null; form: string | null; barcode: string | null };
-
-const HEADERS = {
-  name: ["medicine", "medicine_name", "drug", "item", "name", "name_ar", "barcode", "اسم الدواء", "اسم الصنف", "الصنف", "الدواء", "الباركود"],
-  price: ["unit_price", "price", "السعر", "سعر الوحدة", "سعر"],
-  currency: ["currency", "العملة"],
-  unit: ["package_unit", "unit", "العبوة", "الوحدة"],
-};
 
 /** توحيد الأرقام العربية وأشكال الألف والتاء المربوطة قبل المقارنة. */
 export function matchKey(value: string) {
@@ -47,6 +42,7 @@ function parseCsv(text: string) {
 }
 
 async function readTable(buffer: Buffer, fileName: string) {
+  if (fileName.toLocaleLowerCase().endsWith(".pdf")) return toTable(await readPdfLines(buffer));
   if (fileName.toLocaleLowerCase().endsWith(".csv")) return parseCsv(buffer.toString("utf8").replace(/^\uFEFF/, ""));
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
@@ -64,8 +60,7 @@ async function readTable(buffer: Buffer, fileName: string) {
 
 export async function readPriceList(buffer: Buffer, fileName: string): Promise<PriceRow[]> {
   const table = await readTable(buffer, fileName);
-  const headers = (table[0] ?? []).map((cell) => cell.trim().toLocaleLowerCase());
-  const column = (names: string[]) => headers.findIndex((header) => names.includes(header));
+  const column = (names: string[]) => headerIndex(table[0] ?? [], names);
   const name = column(HEADERS.name), price = column(HEADERS.price), currency = column(HEADERS.currency), unit = column(HEADERS.unit);
   if (name < 0 || price < 0) throw new Error("يلزم عمود لاسم الدواء (medicine_name) وعمود للسعر (unit_price) في الصف الأول.");
 
@@ -75,11 +70,13 @@ export async function readPriceList(buffer: Buffer, fileName: string): Promise<P
     if (!medicine) return;
     const amount = Number(toLatinDigits(cells[price] ?? "").replace(/[\s,]/g, ""));
     const rounded = Math.round(amount * 100) / 100;
+    const money = currency >= 0 ? (cells[currency] ?? "").trim().slice(0, 10) : "";
+    if (money && !/\p{L}|[$€£]/u.test(money)) throw new Error(`عملة غير مفهومة "${money}" في السطر ${index + 2}. صحّحها (مثل SDG) ثم أعد المطابقة.`);
     rows.push({
       row: index + 2,
       name: medicine,
       price: Number.isFinite(rounded) && rounded > 0 && rounded <= 100_000_000 ? rounded : null,
-      currency: (currency >= 0 ? (cells[currency] ?? "").trim().slice(0, 10) : "") || "SDG",
+      currency: money || "SDG",
       unit: unit >= 0 ? (cells[unit] ?? "").trim().slice(0, 100) : "",
     });
   });
