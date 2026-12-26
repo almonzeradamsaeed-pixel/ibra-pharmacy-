@@ -19,14 +19,28 @@ function visibleSale<T extends { sale_items: Array<{ unit_cost: unknown }> }>(sa
   if (can(role, "report.view")) return sale;
   return { ...sale, sale_items: sale.sale_items.map((item) => ({ ...item, unit_cost: undefined })) };
 }
-export async function GET() {
+export async function GET(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: auth }, { status: 401 });
   try {
     // غير مدير النظام يرى فروعه فقط، وتكلفة الشراء لا تظهر إلا لمن يملك صلاحية التقارير.
     const branches = normalizeRole(user.role) === "system_admin" ? null
       : (await prisma.user_branches.findMany({ where: { user_id: user.id }, select: { branch_id: true } })).map((row) => row.branch_id);
-    const sales = await prisma.sales.findMany({ where: branches ? { branch_id: { in: branches } } : {}, orderBy: { sold_at: "desc" }, take: 100, include: { sale_items: { include: { medicines: { select: { name_ar: true } } } } } });
+    const params = new URL(request.url).searchParams;
+    // التاريخ بتوقيت الخرطوم (+02:00).
+    const day = (value: string | null, time: string) => value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? new Date(`${value}T${time}+02:00`) : undefined;
+    const from = day(params.get("from"), "00:00:00.000"), to = day(params.get("to"), "23:59:59.999");
+    const q = params.get("q")?.trim().slice(0, 40);
+    const sales = await prisma.sales.findMany({
+      where: {
+        ...(branches ? { branch_id: { in: branches } } : {}),
+        ...(from || to ? { sold_at: { gte: from, lte: to } } : {}),
+        ...(q ? { receipt_number: { contains: q, mode: "insensitive" } } : {}),
+      },
+      orderBy: { sold_at: "desc" },
+      take: 100,
+      include: { users: { select: { full_name: true } }, sale_items: { include: { medicines: { select: { name_ar: true, medicine_units: { where: { is_base_unit: true }, select: { unit_name: true } } } } } } },
+    });
     return NextResponse.json({ sales: sales.map((sale) => visibleSale(sale, user.role)), ready: true });
   } catch (e) {
     if (missing(e)) return NextResponse.json({ sales: [], ready: false });

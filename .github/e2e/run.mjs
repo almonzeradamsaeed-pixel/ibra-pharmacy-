@@ -128,6 +128,12 @@ expect(list, 200);
 assert.ok(list.data.sales.length && list.data.sales.every((s) => s.sale_items.every((i) => i.unit_cost === undefined)));
 step("البيع دون التكلفة ينتظر المدير، والتكلفة مخفية عن الكاشير");
 
+const receipt = list.data.sales[0].receipt_number;
+const found = await call(c, "GET", `/api/sales?q=${receipt}`);
+assert.equal(found.data.sales[0].receipt_number, receipt);
+assert.ok(found.data.sales[0].users.full_name);
+assert.equal((await call(c, "GET", "/api/sales?from=2020-01-01&to=2020-01-02")).data.sales.length, 0);
+step("سجل المبيعات: بحث برقم الفاتورة وتصفية بالتاريخ واسم الكاشير");
 const alerts = await call(c, "GET", "/api/alerts");
 expect(alerts, 200);
 const low = alerts.data.alerts.find((x) => x.medicine_id === cheap.id && x.type === "low");

@@ -54,6 +54,7 @@ const pharmacyItems: Array<{ id: PharmacySection; label: string; icon: typeof Pa
 
 const operationItems: Array<{ id: CommerceTab; label: string; icon: typeof Package }> = [
   { id: "pos", label: "نقطة البيع", icon: ReceiptText },
+  { id: "history", label: "سجل المبيعات", icon: FileText },
   { id: "accounts", label: "الحسابات", icon: ClipboardList },
   { id: "points", label: "نقاط الفريق", icon: Users },
   { id: "shifts", label: "الورديات والتسليم", icon: Clock3 },
