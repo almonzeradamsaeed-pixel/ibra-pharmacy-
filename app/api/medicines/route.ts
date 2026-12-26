@@ -32,6 +32,7 @@ export async function GET(request: Request) {
         suppliers: { select: { id: true, name: true } },
         // وحدات البيع (حبة/شريط/علبة): يُضاف تدريجيًا، لذا قد لا يكون ترحيل الجدول مطبقًا بعد على كل بيئة.
         medicine_units: { where: { is_active: true }, orderBy: { factor: "asc" } },
+        inventory: { select: { quantity: true, selling_price: true } },
       },
     });
     return NextResponse.json({ medicines });
@@ -42,7 +43,7 @@ export async function GET(request: Request) {
         where,
         orderBy: { name_ar: "asc" },
         take: 200,
-        include: { suppliers: { select: { id: true, name: true } } },
+        include: { suppliers: { select: { id: true, name: true } }, inventory: { select: { quantity: true, selling_price: true } } },
       });
       return NextResponse.json({ medicines, unitsMigrationPending: true });
     }

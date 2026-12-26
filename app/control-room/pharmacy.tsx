@@ -7,7 +7,7 @@ import ReportDetails, { type ReportCard, type ReportPurchase } from "./report-de
 import CategoriesDialog, { type Category } from "./categories";
 import { api, dateLabel, Empty, Notice, statusLabel } from "./shared";
 
-type Medicine = { id: string; name_ar: string; name_en: string | null; active_ingredient: string | null; barcode: string | null; category: string | null; form: string | null; strength: string | null; medicine_units?: Array<{ id: string; unit_name: string; factor: string; is_base_unit: boolean }>; suppliers?: { id: string; name: string } | null };
+type Medicine = { id: string; name_ar: string; name_en: string | null; active_ingredient: string | null; barcode: string | null; category: string | null; form: string | null; strength: string | null; medicine_units?: Array<{ id: string; unit_name: string; factor: string; is_base_unit: boolean }>; suppliers?: { id: string; name: string } | null; inventory?: Array<{ quantity: number; selling_price: string }> };
 type Supplier = { id: string; name: string; phone: string | null; email: string | null; address: string | null; contact_person: string | null; tax_number: string | null; license_number: string | null; payment_terms: string | null; credit_days: number | null; _count?: { medicines: number; purchase_orders: number; supplier_quotes: number } };
 type Quote = { id: string; medicine_id: string; supplier_id: string; unit_price: string; currency: string | null; package_unit: string | null; valid_until: string | null; quoted_at: string | null; medicines: { id: string; name_ar: string; strength?: string | null }; suppliers: { id: string; name: string } };
 type Batch = { id: string; batch_number: string | null; quantity: number; selling_price: string; cost_price: string | null; expiry_date: string | null; location: string | null; medicines: { id: string; name_ar: string; name_en: string | null; barcode: string | null } };
@@ -15,6 +15,15 @@ type PurchaseOrder = { id: string; order_number: string; status: string; total_a
 type TeamData = { users: Array<{ id: string; username: string; full_name: string; role: string; is_active: boolean | null; last_login: string | null }>; branches: Array<{ id: string; name: string; address: string | null; is_active: boolean | null; _count: { user_branches: number } }>; roles: Array<{ id: string; name: string; description: string | null }>; currentUserId?: string; canManageUsers?: boolean };
 type Report = { purchases: ReportPurchase[] | null; summary: { activeMedicines: number; stockUnits: number; batchCount: number; expiringWithin30Days: number; expiredBatchCount: number; lowStockCount: number; lowStockThreshold: number; monthlyPurchaseCount: number; monthlyPurchaseTotal: string; pendingOrders: number; receivedOrders: number }; lowStock: Array<{ id: string; name_ar: string; quantity: number }>; expired: Array<{ id: string; batch_number: string | null; quantity: number; expiry_date: string | null; medicines: { name_ar: string } }>; expiring: Array<{ id: string; batch_number: string | null; quantity: number; expiry_date: string | null; medicines: { name_ar: string } }> };
 export type PharmacySection = "medicines" | "inventory" | "alerts" | "prices" | "suppliers" | "orders" | "team" | "reports" | "requests";
+// إجمالي كل الدفعات (ومنها منتهية الصلاحية)، وأسعار الدفعات المتوفرة.
+function stockOf(medicine: Medicine) {
+  return (medicine.inventory ?? []).reduce((total, batch) => total + batch.quantity, 0);
+}
+function priceOf(medicine: Medicine) {
+  const prices = [...new Set((medicine.inventory ?? []).filter((batch) => batch.quantity > 0).map((batch) => Number(batch.selling_price)))].sort((a, b) => a - b);
+  if (prices.length === 0) return "—";
+  return prices.length === 1 ? String(prices[0]) : `${prices[0]} – ${prices[prices.length - 1]}`;
+}
 function SupplierInputs({ supplier }: { supplier?: Supplier }) {
   return <>
     <input name="name" required maxLength={150} defaultValue={supplier?.name} placeholder="اسم المورد أو الشركة" className="field"/>
@@ -260,6 +269,14 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
     }
   };
 
+  const submitCount = async (event: React.FormEvent<HTMLFormElement>) => {
+    const data = values(event);
+    const batch = batches.find((item) => item.id === data.inventory_id);
+    if (!batch) { event.preventDefault(); onNotice("اختر التشغيلة."); return; }
+    const matches = Number(data.counted_quantity) === batch.quantity;
+    await submit(event, "/api/inventory/count", { ...data, medicine_id: batch.medicines.id }, matches ? "سُجّل الجرد: الكمية مطابقة." : "أُرسل فرق الجرد للموافقة.");
+  };
+
   const deactivateUnit = async (id: string) => {
     if (!window.confirm("تعطيل وحدة البيع هذه؟")) return;
     try {
@@ -411,7 +428,7 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
         <select name="default_supplier_id" className="field"><option value="">المورد الافتراضي (اختياري)</option>{suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select>
         <button disabled={busy} className="primary-button">{busy ? "جارٍ الحفظ…" : "حفظ الدواء"}</button>
       </form>
-      <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5"><h3 className="font-bold text-white">قائمة الأدوية <span className="text-xs font-normal text-slate-500">({medicines.length})</span></h3><div className="flex flex-wrap gap-2"><select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} aria-label="تصفية حسب الفئة" className="field flex-1"><option value="">كل الفئات</option>{categories.map((category) => <option key={category.name} value={category.name}>{category.name}</option>)}</select><button type="button" onClick={() => setShowCategories(true)} className="rounded-lg border border-white/10 px-3 py-2 text-sm">الفئات</button></div>{loading ? <Empty>جارٍ التحميل…</Empty> : medicines.length === 0 ? <Empty>لا توجد أدوية مسجلة.</Empty> : <div className="overflow-x-auto"><table className="w-full text-right text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-3">الدواء</th><th className="p-3">المادة الفعالة</th><th className="p-3">التركيز</th><th className="p-3">الباركود</th><th className="p-3">الفئة</th><th className="p-3">المورد</th></tr></thead><tbody>{medicines.filter((medicine) => !categoryFilter || medicine.category === categoryFilter).map((medicine) => <tr key={medicine.id} className="border-t border-white/[0.07] text-slate-200"><td className="p-3 font-semibold">{medicine.name_ar}<div className="text-xs text-slate-500">{medicine.name_en}</div></td><td className="p-3">{medicine.active_ingredient || "—"}</td><td className="p-3">{medicine.strength || "—"}</td><td className="p-3">{medicine.barcode || "—"}</td><td className="p-3">{medicine.category || "—"}</td><td className="p-3">{medicine.suppliers?.name || "—"}</td></tr>)}</tbody></table></div>}      </div>
+      <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5"><h3 className="font-bold text-white">قائمة الأدوية <span className="text-xs font-normal text-slate-500">({medicines.length})</span></h3><div className="flex flex-wrap gap-2"><select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} aria-label="تصفية حسب الفئة" className="field flex-1"><option value="">كل الفئات</option>{categories.map((category) => <option key={category.name} value={category.name}>{category.name}</option>)}</select><button type="button" onClick={() => setShowCategories(true)} className="rounded-lg border border-white/10 px-3 py-2 text-sm">الفئات</button></div>{loading ? <Empty>جارٍ التحميل…</Empty> : medicines.length === 0 ? <Empty>لا توجد أدوية مسجلة.</Empty> : <div className="overflow-x-auto"><table className="w-full text-right text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-3">الدواء</th><th className="p-3">المادة الفعالة</th><th className="p-3">التركيز</th><th className="p-3">الباركود</th><th className="p-3">الفئة</th><th className="p-3">المورد</th><th className="p-3">سعر البيع</th><th className="p-3">المخزون</th></tr></thead><tbody>{medicines.filter((medicine) => !categoryFilter || medicine.category === categoryFilter).map((medicine) => <tr key={medicine.id} className="border-t border-white/[0.07] text-slate-200"><td className="p-3 font-semibold">{medicine.name_ar}<div className="text-xs text-slate-500">{medicine.name_en}</div></td><td className="p-3">{medicine.active_ingredient || "—"}</td><td className="p-3">{medicine.strength || "—"}</td><td className="p-3">{medicine.barcode || "—"}</td><td className="p-3">{medicine.category || "—"}</td><td className="p-3">{medicine.suppliers?.name || "—"}</td><td className="p-3">{priceOf(medicine)}</td><td className="p-3">{stockOf(medicine)}</td></tr>)}</tbody></table></div>}      </div>
       {showCategories && <CategoriesDialog categories={categories} onChange={async () => { await Promise.all([loadCategories(), refresh()]); }} onClose={() => setShowCategories(false)} onNotice={onNotice}/>}
       <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5 xl:col-span-2">
         <div><h3 className="font-bold text-white">وحدات البيع</h3><p className="mt-1 text-xs leading-5 text-slate-400">الوحدة الأساسية هي الوحدة التي يُحسب بها المخزون الحالي لهذا الدواء. راجع ذلك قبل إضافة علبة أو شريط: مثلًا «شريط = 10» تعني أن المخزون معدود بالحبة.</p></div>
@@ -450,6 +467,7 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
     </section>}
 
     {section === "inventory" && <section className="grid gap-5 xl:grid-cols-[360px_1fr]">
+      <div className="h-fit space-y-5">
       <form onSubmit={(event) => { const data = values(event); void submit(event, "/api/inventory", data, "أُرسل طلب إضافة التشغيلة للموافقة."); }} className="h-fit space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5">
         <h3 className="font-bold text-white">إضافة تشغيلة</h3>
         <select name="medicine_id" required className="field"><option value="">اختر الدواء</option>{medicines.map((medicine) => <option key={medicine.id} value={medicine.id}>{medicine.name_ar}</option>)}</select>
@@ -459,6 +477,14 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
         <input name="location" maxLength={100} placeholder="موقع التخزين" className="field"/>
         <button disabled={busy} className="primary-button">{busy ? "جارٍ الحفظ…" : "إضافة للمخزون"}</button>
       </form>
+      <form onSubmit={(event) => void submitCount(event)} className="h-fit space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5">
+        <h3 className="font-bold text-white">تسوية المخزون (جرد)</h3>
+        <select name="inventory_id" required aria-label="التشغيلة" className="field"><option value="">اختر التشغيلة</option>{batches.map((batch) => <option key={batch.id} value={batch.id}>{batch.medicines.name_ar} · {batch.batch_number || "—"} · المسجل {batch.quantity}</option>)}</select>
+        <input name="counted_quantity" type="number" min="0" step="1" required placeholder="الكمية الفعلية" className="field"/>
+        <textarea name="reason" required maxLength={2000} rows={2} placeholder="سبب التسوية" className="field"/>
+        <button disabled={busy} className="primary-button">{busy ? "جارٍ الحفظ…" : "تسجيل الجرد"}</button>
+      </form>
+      </div>
       <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5"><h3 className="font-bold text-white">دفعات المخزون <span className="text-xs font-normal text-slate-500">({batches.length})</span></h3>{loading ? <Empty>جارٍ التحميل…</Empty> : batches.length === 0 ? <Empty>لا توجد دفعات مخزون.</Empty> : <div className="overflow-x-auto"><table className="w-full text-right text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-3">الدواء</th><th className="p-3">التشغيلة</th><th className="p-3">الكمية</th><th className="p-3">سعر البيع</th><th className="p-3">الصلاحية</th></tr></thead><tbody>{batches.map((batch) => <tr key={batch.id} className="border-t border-white/[0.07] text-slate-200"><td className="p-3 font-semibold">{batch.medicines.name_ar}</td><td className="p-3">{batch.batch_number || "—"}</td><td className="p-3">{batch.quantity}</td><td className="p-3">{batch.selling_price}</td><td className="p-3">{dateLabel(batch.expiry_date)}</td></tr>)}</tbody></table></div>}</div>
     </section>}
 
