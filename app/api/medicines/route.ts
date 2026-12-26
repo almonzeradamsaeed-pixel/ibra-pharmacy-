@@ -62,6 +62,15 @@ export async function POST(request: Request) {
     if (supplierId && !await prisma.suppliers.findUnique({ where: { id: supplierId }, select: { id: true } })) {
       return NextResponse.json({ error: "المورد المحدد غير موجود." }, { status: 400 });
     }
+    const category = optionalText(body.category, 100);
+    if (category) {
+      // قبل تطبيق ترحيل الفئات يبقى الحقل نصًا حرًا كما كان.
+      const row = await prisma.medicine_categories.findUnique({ where: { name: category }, select: { is_active: true } }).catch((error) => {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2021") return null;
+        throw error;
+      });
+      if (row && !row.is_active) return NextResponse.json({ error: "هذه الفئة معطلة." }, { status: 400 });
+    }
     const requestKey = typeof body.request_key === "string" ? body.request_key.trim().slice(0, 120) : null;
     if (requestKey) {
       const prior = await prisma.approvals.findUnique({ where: { request_key: requestKey } });
@@ -87,7 +96,7 @@ export async function POST(request: Request) {
             name_en: optionalText(body.name_en, 200),
             active_ingredient: optionalText(body.active_ingredient, 200),
             barcode: optionalText(body.barcode, 100),
-            category: optionalText(body.category, 100),
+            category,
             form: optionalText(body.form, 50),
             strength: optionalText(body.strength, 50),
             default_supplier_id: supplierId,

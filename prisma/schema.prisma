@@ -1112,3 +1112,12 @@ model edit_requests {
 
   @@index([status, created_at(sort: Desc)], map: "idx_edit_requests_status")
 }
+
+model medicine_categories {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String    @unique @db.VarChar(100)
+  is_active  Boolean   @default(true)
+  created_by String?   @db.Uuid
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at DateTime? @default(now()) @db.Timestamptz(6)
+}

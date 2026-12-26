@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import UsersAdmin from "./users-admin";
+import CategoriesDialog, { type Category } from "./categories";
 import { api, dateLabel, Empty, Notice, statusLabel } from "./shared";
 
 type Medicine = { id: string; name_ar: string; name_en: string | null; active_ingredient: string | null; barcode: string | null; category: string | null; form: string | null; strength: string | null; medicine_units?: Array<{ id: string; unit_name: string; factor: string; is_base_unit: boolean }>; suppliers?: { id: string; name: string } | null };
@@ -101,6 +102,9 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [unitMedicineId, setUnitMedicineId] = useState("");
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [showCategories, setShowCategories] = useState(false);
   const [orderMedicineId, setOrderMedicineId] = useState("");
   const [expandedSupplier, setExpandedSupplier] = useState("");
   const [quoteImport, setQuoteImport] = useState<QuoteImport[]>([]);
@@ -147,6 +151,22 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
     const timer = setTimeout(() => { void refresh(); }, 0);
     return () => clearTimeout(timer);
   }, [refresh]);
+
+  const loadCategories = useCallback(async () => {
+    try {
+      const data = await api<{ categories: Category[] }>("/api/categories");
+      setCategories(data.categories);
+      // إعادة التسمية تغيّر فئة الأدوية المعروضة.
+      setCategoryFilter((current) => data.categories.some((category) => category.name === current) ? current : "");
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "تعذر تحميل الفئات.");
+    }
+  }, [onNotice]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => { void loadCategories(); }, 0);
+    return () => clearTimeout(timer);
+  }, [loadCategories]);
 
   const loadPriceComparisons = useCallback(async () => {
     try {
@@ -452,11 +472,12 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
         <input name="name_en" maxLength={200} placeholder="الاسم بالإنجليزية" className="field"/>
         <input name="active_ingredient" maxLength={200} placeholder="المادة الفعالة" className="field"/>
         <div className="grid grid-cols-2 gap-2"><input name="form" maxLength={50} placeholder="الشكل" className="field"/><input name="strength" maxLength={50} placeholder="التركيز" className="field"/></div>
-        <div className="grid grid-cols-2 gap-2"><input name="category" maxLength={100} placeholder="الفئة" className="field"/><input name="barcode" maxLength={100} placeholder="الباركود" className="field"/></div>
+        <div className="grid grid-cols-2 gap-2"><select name="category" aria-label="الفئة" className="field"><option value="">بدون فئة</option>{categories.filter((category) => category.is_active).map((category) => <option key={category.name} value={category.name}>{category.name}</option>)}</select><input name="barcode" maxLength={100} placeholder="الباركود" className="field"/></div>
         <select name="default_supplier_id" className="field"><option value="">المورد الافتراضي (اختياري)</option>{suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select>
         <button disabled={busy} className="primary-button">{busy ? "جارٍ الحفظ…" : "حفظ الدواء"}</button>
       </form>
-      <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5"><h3 className="font-bold text-white">قائمة الأدوية <span className="text-xs font-normal text-slate-500">({medicines.length})</span></h3>{loading ? <Empty>جارٍ التحميل…</Empty> : medicines.length === 0 ? <Empty>لا توجد أدوية مسجلة.</Empty> : <div className="overflow-x-auto"><table className="w-full text-right text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-3">الدواء</th><th className="p-3">المادة الفعالة</th><th className="p-3">التركيز</th><th className="p-3">الباركود</th><th className="p-3">المورد</th></tr></thead><tbody>{medicines.map((medicine) => <tr key={medicine.id} className="border-t border-white/[0.07] text-slate-200"><td className="p-3 font-semibold">{medicine.name_ar}<div className="text-xs text-slate-500">{medicine.name_en}</div></td><td className="p-3">{medicine.active_ingredient || "—"}</td><td className="p-3">{medicine.strength || "—"}</td><td className="p-3">{medicine.barcode || "—"}</td><td className="p-3">{medicine.suppliers?.name || "—"}</td></tr>)}</tbody></table></div>}      </div>
+      <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5"><h3 className="font-bold text-white">قائمة الأدوية <span className="text-xs font-normal text-slate-500">({medicines.length})</span></h3><div className="flex flex-wrap gap-2"><select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} aria-label="تصفية حسب الفئة" className="field flex-1"><option value="">كل الفئات</option>{categories.map((category) => <option key={category.name} value={category.name}>{category.name}</option>)}</select><button type="button" onClick={() => setShowCategories(true)} className="rounded-lg border border-white/10 px-3 py-2 text-sm">الفئات</button></div>{loading ? <Empty>جارٍ التحميل…</Empty> : medicines.length === 0 ? <Empty>لا توجد أدوية مسجلة.</Empty> : <div className="overflow-x-auto"><table className="w-full text-right text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-3">الدواء</th><th className="p-3">المادة الفعالة</th><th className="p-3">التركيز</th><th className="p-3">الباركود</th><th className="p-3">الفئة</th><th className="p-3">المورد</th></tr></thead><tbody>{medicines.filter((medicine) => !categoryFilter || medicine.category === categoryFilter).map((medicine) => <tr key={medicine.id} className="border-t border-white/[0.07] text-slate-200"><td className="p-3 font-semibold">{medicine.name_ar}<div className="text-xs text-slate-500">{medicine.name_en}</div></td><td className="p-3">{medicine.active_ingredient || "—"}</td><td className="p-3">{medicine.strength || "—"}</td><td className="p-3">{medicine.barcode || "—"}</td><td className="p-3">{medicine.category || "—"}</td><td className="p-3">{medicine.suppliers?.name || "—"}</td></tr>)}</tbody></table></div>}      </div>
+      {showCategories && <CategoriesDialog categories={categories} onChange={async () => { await Promise.all([loadCategories(), refresh()]); }} onClose={() => setShowCategories(false)} onNotice={onNotice}/>}
       <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5 xl:col-span-2">
         <div><h3 className="font-bold text-white">وحدات البيع</h3><p className="mt-1 text-xs leading-5 text-slate-400">الوحدة الأساسية هي الوحدة التي يُحسب بها المخزون الحالي لهذا الدواء. راجع ذلك قبل إضافة علبة أو شريط: مثلًا «شريط = 10» تعني أن المخزون معدود بالحبة.</p></div>
         <form onSubmit={(event) => { const raw = values(event); void submit(event, "/api/medicine-units", { medicine_id: unitMedicineId, unit_name: raw.unit_name, factor: Number(raw.factor) }, "حُفظت وحدة البيع."); }} className="grid gap-3 md:grid-cols-4">

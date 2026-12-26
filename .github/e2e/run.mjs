@@ -140,6 +140,19 @@ await insert("inventory", { medicine_id: bulkItem.id, batch_number: "W1", quanti
 expect(await sale({ items: [{ medicine_id: bulkItem.id, quantity: 60 }], discount: 60, discount_reason: "جملة" }), 202);
 step("سقف الجملة موقوف");
 
+expect(await call(c, "POST", "/api/categories", { name: "مسكنات" }), 403);
+expect(await call(m, "POST", "/api/categories", { name: "مسكنات" }), 201);
+expect(await call(m, "POST", "/api/categories", { name: "مسكنات" }), 409);
+await db.query("update medicines set category=$1 where id=$2", ["مسكنات", medicine.id]);
+expect(await call(m, "PATCH", "/api/categories", { name: "مسكنات", new_name: "مسكنات الألم" }), 403);
+expect(await call(a, "PATCH", "/api/categories", { name: "مسكنات", new_name: "مسكنات الألم" }), 200);
+assert.equal((await one("select category from medicines where id=$1", [medicine.id])).category, "مسكنات الألم");
+expect(await call(a, "PATCH", "/api/categories", { name: "مسكنات الألم", is_active: false }), 200);
+expect(await call(m, "POST", "/api/medicines", { name_ar: "دواء بفئة معطلة", category: "مسكنات الألم" }), 400);
+const categoryList = await call(c, "GET", "/api/categories");
+assert.deepEqual(categoryList.data.categories, [{ name: "مسكنات الألم", is_active: false, count: 1 }]);
+step("إدارة الفئات: الصلاحيات وإعادة التسمية والتعطيل");
+
 const stockView = await call(c, "GET", "/api/inventory");
 assert.ok(stockView.data.batches.length && stockView.data.batches.every((b) => b.cost_price === null));
 expect(await call(c, "GET", "/api/price-review"), 403);
