@@ -5,6 +5,24 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { can } from "@/lib/role-policy";
 
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+  // قائمة فارغة بدل الرفض: من لا يملك الجرد لا يرى السجل.
+  if (!can(user.role, "inventory.adjust")) return NextResponse.json({ counts: [] });
+  try {
+    const counts = await prisma.stock_counts.findMany({
+      orderBy: { counted_at: "desc" },
+      take: 100,
+      include: { medicines: { select: { name_ar: true } }, inventory: { select: { batch_number: true } } },
+    });
+    return NextResponse.json({ counts });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2021") return NextResponse.json({ counts: [] });
+    throw error;
+  }
+}
+
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
