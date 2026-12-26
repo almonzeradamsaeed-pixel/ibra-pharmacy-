@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import UsersAdmin from "./users-admin";
+import PriceListImport from "./price-list-import";
 import ReportDetails, { type ReportCard, type ReportPurchase } from "./report-details";
 import CategoriesDialog, { type Category } from "./categories";
 import { api, dateLabel, Empty, Notice, statusLabel } from "./shared";
@@ -14,7 +15,6 @@ type PurchaseOrder = { id: string; order_number: string; status: string; total_a
 type TeamData = { users: Array<{ id: string; username: string; full_name: string; role: string; is_active: boolean | null; last_login: string | null }>; branches: Array<{ id: string; name: string; address: string | null; is_active: boolean | null; _count: { user_branches: number } }>; roles: Array<{ id: string; name: string; description: string | null }>; currentUserId?: string; canManageUsers?: boolean };
 type Report = { purchases: ReportPurchase[] | null; summary: { activeMedicines: number; stockUnits: number; batchCount: number; expiringWithin30Days: number; expiredBatchCount: number; lowStockCount: number; lowStockThreshold: number; monthlyPurchaseCount: number; monthlyPurchaseTotal: string; pendingOrders: number; receivedOrders: number }; lowStock: Array<{ id: string; name_ar: string; quantity: number }>; expired: Array<{ id: string; batch_number: string | null; quantity: number; expiry_date: string | null; medicines: { name_ar: string } }>; expiring: Array<{ id: string; batch_number: string | null; quantity: number; expiry_date: string | null; medicines: { name_ar: string } }> };
 export type PharmacySection = "medicines" | "inventory" | "alerts" | "prices" | "suppliers" | "orders" | "team" | "reports" | "requests";
-type QuoteImport = { medicine_id: string; medicine_name: string; unit_price: number; currency: string; package_unit: string };
 type PurchaseImport = { medicine_id: string; medicine_name: string; quantity: number };
 type PriceComparisonSummary = { baseline_rows: number; incoming_rows: number; matched: number; inactive: number; not_found: number; ambiguous: number; duplicate_rows: number; purchase_price_differences: number; selling_price_differences: number };
 type PriceComparisonItem = {
@@ -109,9 +109,6 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
   const [showCategories, setShowCategories] = useState(false);
   const [orderMedicineId, setOrderMedicineId] = useState("");
   const [expandedSupplier, setExpandedSupplier] = useState("");
-  const [quoteImport, setQuoteImport] = useState<QuoteImport[]>([]);
-  const [quoteFileName, setQuoteFileName] = useState("");
-  const [quoteImportError, setQuoteImportError] = useState("");
   const [purchaseImport, setPurchaseImport] = useState<PurchaseImport[]>([]);
   const [purchaseFileName, setPurchaseFileName] = useState("");
   const [purchaseSupplierId, setPurchaseSupplierId] = useState("");
@@ -266,83 +263,6 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
       medicines.find((medicine) => medicine.barcode?.trim().toLocaleLowerCase() === key) ??
       medicines.find((medicine) => medicine.name_ar.trim().toLocaleLowerCase() === key ||
         medicine.name_en?.trim().toLocaleLowerCase() === key);
-  };
-
-  const parseQuoteFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    setQuoteImport([]);
-    setQuoteFileName("");
-    setQuoteImportError("");
-    if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setQuoteImportError("الحد الأقصى لحجم ملف الأسعار 2 ميغابايت.");
-      return;
-    }
-    try {
-      const rows = parseCsv((await file.text()).replace(/^\uFEFF/, ""));
-      if (rows.length < 2) throw new Error("ملف الأسعار فارغ أو لا يحتوي على صفوف بيانات.");
-      const headers = rows[0].map((header) => header.trim().toLocaleLowerCase());
-      const medicineColumn = columnIndex(headers, ["medicine", "medicine_id", "medicine_name", "drug", "item", "name_ar", "اسم الدواء", "اسم الصنف"]);
-      const priceColumn = columnIndex(headers, ["unit_price", "price", "السعر", "سعر الوحدة"]);
-      const currencyColumn = columnIndex(headers, ["currency", "العملة"]);
-      const unitColumn = columnIndex(headers, ["package_unit", "unit", "العبوة", "الوحدة"]);
-      if (medicineColumn < 0 || priceColumn < 0) throw new Error("يلزم عمودان في الملف: medicine_name وunit_price (أو ما يقابلهما بالعربية).");
-      if (rows.length - 1 > 500) throw new Error("الحد الأقصى للاستيراد 500 صف.");
-      const parsed: QuoteImport[] = [];
-      for (let index = 1; index < rows.length; index += 1) {
-        const cells = rows[index];
-        const medicineName = cells[medicineColumn] ?? "";
-        const medicine = matchMedicine(medicineName);
-        const price = Number(cells[priceColumn]);
-        if (!medicine || !Number.isFinite(price) || price <= 0) throw new Error(`تحقق من الدواء والسعر في الصف ${index + 1}.`);
-        parsed.push({
-          medicine_id: medicine.id,
-          medicine_name: medicine.name_ar,
-          unit_price: price,
-          currency: currencyColumn >= 0 ? (cells[currencyColumn] || "SDG") : "SDG",
-          package_unit: unitColumn >= 0 ? cells[unitColumn] || "" : "",
-        });
-      }
-      setQuoteImport(parsed);
-      setQuoteFileName(file.name);
-    } catch (error) {
-      setQuoteImportError(error instanceof Error ? error.message : "تعذر قراءة ملف الأسعار.");
-    } finally {
-      event.target.value = "";
-    }
-  };
-
-  const importQuotes = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const supplierId = String(new FormData(event.currentTarget).get("supplier_id") ?? "");
-    if (!supplierId || quoteImport.length === 0) {
-      onNotice("اختر المورد وارفع ملفًا صالحًا قبل الاستيراد.");
-      return;
-    }
-    setBusy(true);
-    try {
-      await api("/api/supplier-quotes", {
-        method: "POST",
-        body: JSON.stringify({
-          source_file: quoteFileName,
-          items: quoteImport.map((row) => ({
-            medicine_id: row.medicine_id,
-            supplier_id: supplierId,
-            unit_price: row.unit_price,
-            currency: row.currency,
-            package_unit: row.package_unit,
-          })),
-        }),
-      });
-      setQuoteImport([]);
-      setQuoteFileName("");
-      onNotice(`تم استيراد ${quoteImport.length} عرضًا بعد مراجعتك.`);
-      await refresh();
-    } catch (error) {
-      onNotice(error instanceof Error ? error.message : "تعذر استيراد عروض المورد.");
-    } finally {
-      setBusy(false);
-    }
   };
 
   const parsePurchaseFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -569,15 +489,7 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
           <input name="valid_until" type="date" className="field" aria-label="تاريخ انتهاء عرض السعر"/>
           <button disabled={busy} className="primary-button">{busy ? "جارٍ الحفظ…" : "حفظ العرض"}</button>
         </form>
-        <form onSubmit={(event) => void importQuotes(event)} className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5">
-          <h3 className="font-bold text-white">استيراد قائمة أسعار المورد</h3>
-          <p className="text-xs leading-5 text-slate-400">CSV بأعمدة medicine_name وunit_price، مع currency وpackage_unit اختياريًا. تُطابق الأدوية بالاسم أو الباركود.</p>
-          <select name="supplier_id" required className="field"><option value="">اختر المورد</option>{suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select>
-          <label className="block text-sm">ملف الأسعار<input type="file" accept=".csv,text/csv" onChange={(event) => void parseQuoteFile(event)} className="field mt-2"/></label>
-          {quoteImportError && <p role="alert" className="text-sm text-rose-300">{quoteImportError}</p>}
-          {quoteImport.length > 0 && <div className="max-h-48 space-y-1 overflow-auto rounded-lg border border-white/10 p-3 text-xs"><p className="mb-2 text-emerald-200">{quoteFileName} · {quoteImport.length} عرضًا جاهزًا للمراجعة</p>{quoteImport.slice(0, 10).map((row, index) => <p key={`${row.medicine_id}-${index}`}>{row.medicine_name} · {row.unit_price} {row.currency} · {row.package_unit || "—"}</p>)}{quoteImport.length > 10 && <p className="text-slate-500">و {quoteImport.length - 10} عروض أخرى…</p>}</div>}
-          <button disabled={busy || quoteImport.length === 0} className="primary-button">{busy ? "جارٍ الاستيراد…" : "مراجعة واستيراد القائمة"}</button>
-        </form>
+        <PriceListImport suppliers={suppliers} medicines={medicines} onImported={refresh} onNotice={onNotice}/>
       </div>
 
       <article className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">

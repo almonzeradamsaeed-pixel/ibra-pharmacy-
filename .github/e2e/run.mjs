@@ -182,5 +182,21 @@ assert.equal(cashierReport.data.purchases, null);
 assert.equal(cashierReport.data.summary.monthlyPurchaseTotal, null);
 step("التقارير: سجلات المشتريات للمدير فقط");
 
+const upload = async (cookie) => {
+  const form = new FormData();
+  form.set("file", new File(["medicine_name,unit_price\nدواء إختبار,١٢٫٥\nصنف غير معروف,4\n"], "list.csv", { type: "text/csv" }));
+  const res = await fetch(BASE + "/api/price-list", { method: "POST", headers: { origin: BASE, cookie }, body: form });
+  return { status: res.status, data: await res.json().catch(() => ({})) };
+};
+expect(await upload(c), 403);
+const preview = await upload(m);
+expect(preview, 200);
+assert.deepEqual(preview.data.rows.map((r) => [r.status, r.medicine_id, r.price]), [["matched", medicine.id, 12.5], ["not_found", "", 4]]);
+const quote = { items: [{ medicine_id: medicine.id, supplier_id: supplier.id, unit_price: 12.5 }] };
+expect(await call(c, "POST", "/api/supplier-quotes", quote), 403);
+expect(await call(m, "POST", "/api/supplier-quotes", quote), 201);
+assert.deepEqual((await call(c, "GET", "/api/supplier-quotes")).data.quotes, []);
+step("استيراد قائمة الأسعار: معاينة ثم اعتماد، وأسعار الموردين مخفية عن الكاشير");
+
 await db.end();
 console.log("كل الاختبارات نجحت");

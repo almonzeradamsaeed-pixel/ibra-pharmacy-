@@ -1,8 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { can } from "@/lib/role-policy";
+import { isSameOrigin } from "@/lib/request-security";
+
+// أسعار الموردين تكشف التكلفة.
+const seesQuotes = (role: string) => can(role, "medicine.edit") || can(role, "purchase.create");
 export async function GET(request: Request) {
-  if (!await getCurrentUser()) return NextResponse.json({ error: "\u0633\u062c\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u0623\u0648\u0644\u0627\u064b." }, { status: 401 });
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "\u0633\u062c\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u0623\u0648\u0644\u0627\u064b." }, { status: 401 });
+  // قائمة فارغة بدل الرفض: الشاشة تحمّل كل بياناتها دفعة واحدة.
+  if (!seesQuotes(user.role)) return NextResponse.json({ quotes: [] });
   const id = new URL(request.url).searchParams.get("medicineId");
   const quotes = await prisma.supplier_quotes.findMany({
     where: {
@@ -18,6 +26,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Request failed." }, { status: 401 });
+  if (!isSameOrigin(request)) return NextResponse.json({ error: "مصدر الطلب غير موثوق." }, { status: 403 });
+  if (!seesQuotes(user.role)) return NextResponse.json({ error: "إضافة عروض الموردين تحتاج صلاحية صيدلي أو مدير." }, { status: 403 });
   try {
     const body = await request.json() as Record<string, unknown>;
     const sourceItems = Array.isArray(body.items) ? body.items : [body];
