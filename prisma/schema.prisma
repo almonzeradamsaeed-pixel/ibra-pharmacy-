@@ -416,6 +416,9 @@ model users {
   approvals_approvals_requested_byTousers            approvals[]         @relation("approvals_requested_byTousers")
   audit_log                                          audit_log[]
   discount_policies                                  discount_policies[]
+  edit_requests_requested                            edit_requests[]     @relation("edit_requests_requester")
+  edit_requests_decided                              edit_requests[]     @relation("edit_requests_decider")
+  edit_requests_applied                              edit_requests[]     @relation("edit_requests_applier")
   expenses                                           expenses[]          @relation("expenses_recorder")
   fund_transfers                                     fund_transfers[]
   medicine_units                                     medicine_units[]
@@ -1089,4 +1092,23 @@ model discount_policies {
   users                       users?    @relation(fields: [updated_by], references: [id], onUpdate: NoAction)
 
   @@index([updated_at(sort: Desc)], map: "idx_discount_policies_updated")
+}
+
+/// طلبات الكاشير/الصيدلي لتعديل المستخدمين أو الإعدادات. قيود القيم في ملف الترحيل.
+model edit_requests {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requested_by String    @db.Uuid
+  target_area  String    @db.VarChar(20)
+  description  String
+  status       String    @default("Pending") @db.VarChar(20)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  decided_by   String?   @db.Uuid
+  decided_at   DateTime? @db.Timestamptz(6)
+  applied_by   String?   @db.Uuid
+  applied_at   DateTime? @db.Timestamptz(6)
+  requester    users     @relation("edit_requests_requester", fields: [requested_by], references: [id], onUpdate: NoAction)
+  decider      users?    @relation("edit_requests_decider", fields: [decided_by], references: [id], onUpdate: NoAction)
+  applier      users?    @relation("edit_requests_applier", fields: [applied_by], references: [id], onUpdate: NoAction)
+
+  @@index([status, created_at(sort: Desc)], map: "idx_edit_requests_status")
 }

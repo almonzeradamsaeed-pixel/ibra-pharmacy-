@@ -11,6 +11,7 @@ import PharmacyPanel, { type PharmacySection } from "./control-room/pharmacy";
 import CommercePanel, { type CommerceTab } from "./control-room/commerce";
 import AlertsPanel from "./control-room/alerts";
 import PriceReviewPanel from "./control-room/price-review";
+import EditRequestsPanel from "./control-room/edit-requests";
 import { NotificationsPanel, ProfilePanel } from "./control-room/account-panels";
 import SystemSettingsPanel from "./control-room/settings";
 import ThemeStudio, { isPalette, type Mode, type PaletteId } from "./control-room/theme-studio";
@@ -48,6 +49,7 @@ const pharmacyItems: Array<{ id: PharmacySection; label: string; icon: typeof Pa
   { id: "orders", label: "أوامر الشراء", icon: ShoppingCart },
   { id: "team", label: "الفروع والموظفون", icon: Users },
   { id: "reports", label: "التقارير", icon: FileText },
+  { id: "requests", label: "طلبات التعديل", icon: ClipboardList },
 ];
 
 const operationItems: Array<{ id: CommerceTab; label: string; icon: typeof Package }> = [
@@ -211,7 +213,7 @@ export default function HomePage() {
         <div className="flex items-start gap-3 rounded-xl border border-amber-400/25 bg-amber-300/10 p-4 text-sm"><span className="mt-0.5 font-bold text-amber-600">!</span><p className="leading-6">{t.safety}</p></div>
         {notice && <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-emerald-400/25 bg-emerald-300/10 px-4 py-3 text-sm"><span>{notice}</span><button onClick={() => setNotice("")} aria-label={t.close}><X size={16}/></button></div>}
         {section === "ai" && session.aiDirectorOnly && <AiRoomPanel key={aiArea} onNotice={setNotice} initialArea={aiArea}/>}
-        {section === "pharmacy" && (pharmacySection === "alerts" ? <AlertsPanel onNotice={setNotice}/> : pharmacySection === "prices" ? <PriceReviewPanel onNotice={setNotice}/> : <PharmacyPanel onNotice={setNotice} activeSection={pharmacySection}/>)}
+        {section === "pharmacy" && (pharmacySection === "alerts" ? <AlertsPanel onNotice={setNotice}/> : pharmacySection === "prices" ? <PriceReviewPanel onNotice={setNotice}/> : pharmacySection === "requests" ? <EditRequestsPanel onNotice={setNotice}/> : <PharmacyPanel onNotice={setNotice} activeSection={pharmacySection}/>)}
         {section === "operations" && <CommercePanel onNotice={setNotice} activeTab={commerceTab}/>}
         {section === "settings" && session.aiDirectorOnly && <SystemSettingsPanel onNotice={setNotice}/>}
         {section === "profile" && <ProfilePanel onNotice={setNotice} onNameChange={(fullName) => setSession((current) => ({ ...current, fullName }))}/>}

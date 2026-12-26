@@ -148,5 +148,17 @@ expect(review, 200);
 assert.equal(review.data.rows.find((r) => r.medicine_id === cheap.id)?.below_cost, true, JSON.stringify(review.data));
 step("التكلفة مخفية عن الكاشير، ومراجعة الأسعار تكشف البيع دون التكلفة");
 
+const ask = await call(c, "POST", "/api/edit-requests", { targetArea: "Users", description: "تعديل اسمي" });
+expect(ask, 201);
+expect(await call(m, "POST", "/api/edit-requests", { targetArea: "Users", description: "x" }), 403);
+const id = ask.data.request.id;
+expect(await call(c, "PATCH", "/api/edit-requests", { id, status: "Approved" }), 403);
+expect(await call(m, "PATCH", "/api/edit-requests", { id, status: "Approved" }), 200);
+expect(await call(m, "PATCH", "/api/edit-requests", { id, status: "Rejected" }), 409);
+expect(await call(m, "PATCH", "/api/edit-requests", { id, status: "Applied" }), 403);
+expect(await call(a, "PATCH", "/api/edit-requests", { id, status: "Applied" }), 200);
+assert.equal((await call(c, "GET", "/api/edit-requests")).data.requests[0].status, "Applied");
+step("طلبات التعديل: إرسال ثم موافقة ثم تطبيق، دون تكرار أو تجاوز صلاحية");
+
 await db.end();
 console.log("كل الاختبارات نجحت");
