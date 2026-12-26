@@ -334,6 +334,11 @@ model suppliers {
   email                  String?                  @db.VarChar(100)
   address                String?
   notes                  String?
+  contact_person         String?                  @db.VarChar(100)
+  tax_number             String?                  @db.VarChar(50)
+  license_number         String?                  @db.VarChar(50)
+  payment_terms          String?                  @db.VarChar(10)
+  credit_days            Int?
   is_active              Boolean?                 @default(true)
   created_at             DateTime?                @default(now()) @db.Timestamptz(6)
   updated_at             DateTime?                @default(now()) @db.Timestamptz(6)

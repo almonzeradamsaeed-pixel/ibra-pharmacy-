@@ -8,13 +8,26 @@ import CategoriesDialog, { type Category } from "./categories";
 import { api, dateLabel, Empty, Notice, statusLabel } from "./shared";
 
 type Medicine = { id: string; name_ar: string; name_en: string | null; active_ingredient: string | null; barcode: string | null; category: string | null; form: string | null; strength: string | null; medicine_units?: Array<{ id: string; unit_name: string; factor: string; is_base_unit: boolean }>; suppliers?: { id: string; name: string } | null };
-type Supplier = { id: string; name: string; phone: string | null; email: string | null; _count?: { medicines: number; purchase_orders: number; supplier_quotes: number } };
+type Supplier = { id: string; name: string; phone: string | null; email: string | null; address: string | null; contact_person: string | null; tax_number: string | null; license_number: string | null; payment_terms: string | null; credit_days: number | null; _count?: { medicines: number; purchase_orders: number; supplier_quotes: number } };
 type Quote = { id: string; medicine_id: string; supplier_id: string; unit_price: string; currency: string | null; package_unit: string | null; valid_until: string | null; quoted_at: string | null; medicines: { id: string; name_ar: string; strength?: string | null }; suppliers: { id: string; name: string } };
 type Batch = { id: string; batch_number: string | null; quantity: number; selling_price: string; cost_price: string | null; expiry_date: string | null; location: string | null; medicines: { id: string; name_ar: string; name_en: string | null; barcode: string | null } };
 type PurchaseOrder = { id: string; order_number: string; status: string; total_amount: string | null; expected_date: string | null; suppliers: { name: string }; purchase_order_items: Array<{ id: string; quantity: number; unit_cost: string; medicines: { id: string; name_ar: string } }> };
 type TeamData = { users: Array<{ id: string; username: string; full_name: string; role: string; is_active: boolean | null; last_login: string | null }>; branches: Array<{ id: string; name: string; address: string | null; is_active: boolean | null; _count: { user_branches: number } }>; roles: Array<{ id: string; name: string; description: string | null }>; currentUserId?: string; canManageUsers?: boolean };
 type Report = { purchases: ReportPurchase[] | null; summary: { activeMedicines: number; stockUnits: number; batchCount: number; expiringWithin30Days: number; expiredBatchCount: number; lowStockCount: number; lowStockThreshold: number; monthlyPurchaseCount: number; monthlyPurchaseTotal: string; pendingOrders: number; receivedOrders: number }; lowStock: Array<{ id: string; name_ar: string; quantity: number }>; expired: Array<{ id: string; batch_number: string | null; quantity: number; expiry_date: string | null; medicines: { name_ar: string } }>; expiring: Array<{ id: string; batch_number: string | null; quantity: number; expiry_date: string | null; medicines: { name_ar: string } }> };
 export type PharmacySection = "medicines" | "inventory" | "alerts" | "prices" | "suppliers" | "orders" | "team" | "reports" | "requests";
+function SupplierInputs({ supplier }: { supplier?: Supplier }) {
+  return <>
+    <input name="name" required maxLength={150} defaultValue={supplier?.name} placeholder="اسم المورد أو الشركة" className="field"/>
+    <input name="contact_person" maxLength={100} defaultValue={supplier?.contact_person ?? ""} placeholder="الشخص المسؤول" className="field"/>
+    <input name="phone" maxLength={30} defaultValue={supplier?.phone ?? ""} placeholder="رقم الهاتف" className="field"/>
+    <input name="email" type="email" maxLength={100} defaultValue={supplier?.email ?? ""} placeholder="البريد الإلكتروني" className="field"/>
+    <textarea name="address" rows={2} defaultValue={supplier?.address ?? ""} placeholder="العنوان" className="field"/>
+    <input name="tax_number" maxLength={50} defaultValue={supplier?.tax_number ?? ""} placeholder="الرقم الضريبي" className="field"/>
+    <input name="license_number" maxLength={50} defaultValue={supplier?.license_number ?? ""} placeholder="رقم الترخيص" className="field"/>
+    <select name="payment_terms" defaultValue={supplier?.payment_terms ?? ""} aria-label="شروط الدفع" className="field"><option value="">شروط الدفع (اختياري)</option><option value="cash">نقداً</option><option value="credit">آجل</option></select>
+    <input name="credit_days" type="number" min="1" max="365" step="1" defaultValue={supplier?.credit_days ?? ""} placeholder="مدة السداد بالأيام (للآجل)" className="field"/>
+  </>;
+}
 type PurchaseImport = { medicine_id: string; medicine_name: string; quantity: number };
 type PriceComparisonSummary = { baseline_rows: number; incoming_rows: number; matched: number; inactive: number; not_found: number; ambiguous: number; duplicate_rows: number; purchase_price_differences: number; selling_price_differences: number };
 type PriceComparisonItem = {
@@ -231,13 +244,13 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
     list.findIndex((item) => item.medicine_id === quote.medicine_id && item.supplier_id === quote.supplier_id) === index);
 
   const values = (event: React.FormEvent<HTMLFormElement>) => Object.fromEntries(new FormData(event.currentTarget).entries());
-  const submit = async (event: React.FormEvent<HTMLFormElement>, path: string, payload: Record<string, unknown>, message: string) => {
+  const submit = async (event: React.FormEvent<HTMLFormElement>, path: string, payload: Record<string, unknown>, message: string, method = "POST") => {
     event.preventDefault();
     const form = event.currentTarget;
     setBusy(true);
     try {
-      await api(path, { method: "POST", body: JSON.stringify(payload) });
-      form.reset();
+      await api(path, { method, body: JSON.stringify(payload) });
+      if (method === "POST") form.reset();
       onNotice(message);
       await refresh();
     } catch (error) {
@@ -453,10 +466,7 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
       <div className="grid gap-5 xl:grid-cols-[360px_1fr]">
         <form onSubmit={(event) => { const data = values(event); void submit(event, "/api/suppliers", data, "أُضيف المورد."); }} className="h-fit space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-5">
           <h3 className="font-bold text-white">إضافة مورد</h3>
-          <input name="name" required maxLength={150} placeholder="اسم المورد" className="field"/>
-          <input name="phone" maxLength={30} placeholder="رقم الهاتف" className="field"/>
-          <input name="email" type="email" maxLength={100} placeholder="البريد الإلكتروني" className="field"/>
-          <textarea name="address" rows={2} placeholder="العنوان" className="field"/>
+          <SupplierInputs/>
           <button disabled={busy} className="primary-button">{busy ? "جارٍ الحفظ…" : "حفظ المورد"}</button>
         </form>
         <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.035] p-5">
@@ -471,7 +481,15 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
                 <span className="text-xs text-slate-400">{supplierQuotes.length} عروض أسعار</span>
               </button>
               {open && <div className="space-y-2 pb-3 pr-2">
-                <p className="text-xs text-slate-400">بيانات المورد: {supplier.phone || "لا يوجد هاتف"} · {supplier.email || "لا يوجد بريد"}</p>
+                <p className="text-xs text-slate-400">المسؤول: {supplier.contact_person || "—"} · الهاتف: {supplier.phone || "—"} · البريد: {supplier.email || "—"}</p>
+                <p className="text-xs text-slate-400">العنوان: {supplier.address || "—"} · الرقم الضريبي: {supplier.tax_number || "—"} · الترخيص: {supplier.license_number || "—"}</p>
+                <p className="text-xs text-slate-400">الدفع: {supplier.payment_terms === "cash" ? "نقداً" : supplier.payment_terms === "credit" ? "آجل" + (supplier.credit_days ? ` (${supplier.credit_days} يوماً)` : "") : "—"}</p>
+                <details><summary className="cursor-pointer text-xs text-emerald-200">تعديل البيانات</summary>
+                  <form onSubmit={(event) => { const data = values(event); void submit(event, "/api/suppliers/" + supplier.id, data, "حُدّثت بيانات المورد.", "PATCH"); }} className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <SupplierInputs supplier={supplier}/>
+                    <button disabled={busy} className="primary-button">حفظ التعديل</button>
+                  </form>
+                </details>
                 {supplierQuotes.length === 0 ? <p className="text-xs text-slate-500">لا توجد قائمة أسعار مسجلة.</p> : supplierQuotes.map((quote) => <div key={quote.id} className="flex flex-wrap gap-2 border-t border-white/[0.06] pt-2 text-xs"><b className="flex-1">{quote.medicines.name_ar}</b><span>{quote.package_unit || "—"}</span><strong>{quote.unit_price} {quote.currency || "SDG"}</strong><span className="text-slate-500">ساري حتى {dateLabel(quote.valid_until)}</span></div>)}
               </div>}
             </article>;
