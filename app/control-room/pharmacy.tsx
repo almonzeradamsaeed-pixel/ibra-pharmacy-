@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import UsersAdmin from "./users-admin";
+import ReportDetails, { type ReportCard, type ReportPurchase } from "./report-details";
 import CategoriesDialog, { type Category } from "./categories";
 import { api, dateLabel, Empty, Notice, statusLabel } from "./shared";
 
@@ -11,7 +12,7 @@ type Quote = { id: string; medicine_id: string; supplier_id: string; unit_price:
 type Batch = { id: string; batch_number: string | null; quantity: number; selling_price: string; cost_price: string | null; expiry_date: string | null; location: string | null; medicines: { id: string; name_ar: string; name_en: string | null; barcode: string | null } };
 type PurchaseOrder = { id: string; order_number: string; status: string; total_amount: string | null; expected_date: string | null; suppliers: { name: string }; purchase_order_items: Array<{ id: string; quantity: number; unit_cost: string; medicines: { id: string; name_ar: string } }> };
 type TeamData = { users: Array<{ id: string; username: string; full_name: string; role: string; is_active: boolean | null; last_login: string | null }>; branches: Array<{ id: string; name: string; address: string | null; is_active: boolean | null; _count: { user_branches: number } }>; roles: Array<{ id: string; name: string; description: string | null }>; currentUserId?: string; canManageUsers?: boolean };
-type Report = { summary: { activeMedicines: number; stockUnits: number; batchCount: number; expiringWithin30Days: number; expiredBatchCount: number; lowStockCount: number; lowStockThreshold: number; monthlyPurchaseCount: number; monthlyPurchaseTotal: string; pendingOrders: number; receivedOrders: number }; lowStock: Array<{ id: string; name_ar: string; quantity: number }>; expired: Array<{ id: string; batch_number: string | null; quantity: number; expiry_date: string | null; medicines: { name_ar: string } }>; expiring: Array<{ id: string; batch_number: string | null; quantity: number; expiry_date: string | null; medicines: { name_ar: string } }> };
+type Report = { purchases: ReportPurchase[] | null; summary: { activeMedicines: number; stockUnits: number; batchCount: number; expiringWithin30Days: number; expiredBatchCount: number; lowStockCount: number; lowStockThreshold: number; monthlyPurchaseCount: number; monthlyPurchaseTotal: string; pendingOrders: number; receivedOrders: number }; lowStock: Array<{ id: string; name_ar: string; quantity: number }>; expired: Array<{ id: string; batch_number: string | null; quantity: number; expiry_date: string | null; medicines: { name_ar: string } }>; expiring: Array<{ id: string; batch_number: string | null; quantity: number; expiry_date: string | null; medicines: { name_ar: string } }> };
 export type PharmacySection = "medicines" | "inventory" | "alerts" | "prices" | "suppliers" | "orders" | "team" | "reports" | "requests";
 type QuoteImport = { medicine_id: string; medicine_name: string; unit_price: number; currency: string; package_unit: string };
 type PurchaseImport = { medicine_id: string; medicine_name: string; quantity: number };
@@ -102,6 +103,7 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [unitMedicineId, setUnitMedicineId] = useState("");
+  const [reportCard, setReportCard] = useState<{ card: ReportCard; title: string } | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryFilter, setCategoryFilter] = useState("");
   const [showCategories, setShowCategories] = useState(false);
@@ -653,18 +655,21 @@ export default function PharmacyPanel({ onNotice, activeSection = "medicines" }:
     </section>}
 
     {section === "reports" && <section className="space-y-5">{loading || !report ? <Empty>جارٍ إعداد التقارير…</Empty> : <>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[
-        ["أدوية نشطة", report.summary.activeMedicines],
-        ["وحدات المخزون", report.summary.stockUnits],
-        ["دفعات المخزون", report.summary.batchCount],
-        ["مخزون منخفض (≤ " + report.summary.lowStockThreshold + ")", report.summary.lowStockCount],
-        ["دفعات منتهية", report.summary.expiredBatchCount],
-        ["تنتهي خلال 30 يومًا", report.summary.expiringWithin30Days],
-        ["أوامر تنتظر الاعتماد", report.summary.pendingOrders],
-        ["أوامر استُلمت", report.summary.receivedOrders],
-        ["مشتريات هذا الشهر", report.summary.monthlyPurchaseCount],
-        ["إجمالي المشتريات", report.summary.monthlyPurchaseTotal + " SDG"],
-      ].map(([label, value]) => <div key={String(label)} className="rounded-xl border border-white/10 bg-white/[0.035] p-4"><p className="text-xs text-slate-400">{label}</p><b className="mt-2 block text-xl text-white">{value}</b></div>)}</div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{([
+        ["medicines", "أدوية نشطة", report.summary.activeMedicines],
+        ["stock", "وحدات المخزون", report.summary.stockUnits],
+        ["batches", "دفعات المخزون", report.summary.batchCount],
+        ["low", "مخزون منخفض (≤ " + report.summary.lowStockThreshold + ")", report.summary.lowStockCount],
+        ["expired", "دفعات منتهية", report.summary.expiredBatchCount],
+        ["expiring", "تنتهي خلال 30 يومًا", report.summary.expiringWithin30Days],
+        ["pending", "أوامر تنتظر الاعتماد", report.summary.pendingOrders],
+        ["received", "أوامر استُلمت", report.summary.receivedOrders],
+        ...(report.purchases ? [
+          ["purchases", "مشتريات هذا الشهر", report.summary.monthlyPurchaseCount],
+          ["purchases", "إجمالي المشتريات", report.summary.monthlyPurchaseTotal + " SDG"],
+        ] : []),
+      ] as Array<[ReportCard, string, string | number]>).map(([card, label, value]) => <button type="button" key={label} onClick={() => setReportCard({ card, title: label })} aria-pressed={reportCard?.title === label} className="rounded-xl border border-white/10 bg-white/[0.035] p-4 text-right hover:border-emerald-300/40 aria-pressed:border-emerald-300/60"><p className="text-xs text-slate-400">{label}</p><b className="mt-2 block text-xl text-white">{value}</b></button>)}</div>
+      {reportCard && <ReportDetails {...reportCard} medicines={medicines} batches={batches} lowStock={report.lowStock} expired={report.expired} expiring={report.expiring} orders={orders} purchases={report.purchases ?? []} onClose={() => setReportCard(null)}/>}
       <div className="grid gap-5 xl:grid-cols-2">
         <div className="rounded-2xl border border-amber-300/15 bg-white/[0.035] p-5"><h3 className="mb-3 font-bold text-white">الأدوية منخفضة المخزون</h3>{report.lowStock.length === 0 ? <Empty>لا توجد أدوية تحت حد التنبيه.</Empty> : report.lowStock.map((medicine) => <div key={medicine.id} className="flex items-center gap-3 border-t border-white/[0.07] py-3 text-sm"><b className="flex-1 text-slate-100">{medicine.name_ar}</b><span className="text-amber-200">المتبقي {medicine.quantity}</span></div>)}</div>
         <div className="rounded-2xl border border-rose-300/15 bg-white/[0.035] p-5"><h3 className="mb-3 font-bold text-white">دفعات منتهية الصلاحية</h3>{report.expired.length === 0 ? <Empty>لا توجد دفعات منتهية بكمية متبقية.</Empty> : report.expired.map((batch) => <div key={batch.id} className="flex flex-wrap gap-3 border-t border-white/[0.07] py-3 text-sm"><b className="flex-1 text-slate-100">{batch.medicines.name_ar}</b><span className="text-slate-400">تشغيلة {batch.batch_number || "—"}</span><span className="text-rose-200">{batch.quantity} · {dateLabel(batch.expiry_date)}</span></div>)}</div>

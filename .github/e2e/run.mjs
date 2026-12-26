@@ -173,5 +173,14 @@ expect(await call(a, "PATCH", "/api/edit-requests", { id, status: "Applied" }), 
 assert.equal((await call(c, "GET", "/api/edit-requests")).data.requests[0].status, "Applied");
 step("طلبات التعديل: إرسال ثم موافقة ثم تطبيق، دون تكرار أو تجاوز صلاحية");
 
+const managerReport = await call(m, "GET", "/api/reports");
+expect(managerReport, 200);
+assert.ok(managerReport.data.purchases.some((p) => p.invoice_number === "INV-1"));
+const cashierReport = await call(c, "GET", "/api/reports");
+expect(cashierReport, 200);
+assert.equal(cashierReport.data.purchases, null);
+assert.equal(cashierReport.data.summary.monthlyPurchaseTotal, null);
+step("التقارير: سجلات المشتريات للمدير فقط");
+
 await db.end();
 console.log("كل الاختبارات نجحت");

@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { can } from "@/lib/role-policy";
 
 const LOW_STOCK_THRESHOLD = 10;
 
 export async function GET() {
-  if (!await getCurrentUser()) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+  // أرقام المشتريات تكشف التكلفة: للمديرين فقط.
+  const seesCost = can(user.role, "report.view");
   try {
     const now = new Date();
     const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
@@ -41,7 +45,14 @@ export async function GET() {
       .filter(medicine => medicine.quantity <= LOW_STOCK_THRESHOLD)
       .sort((a, b) => a.quantity - b.quantity || a.name_ar.localeCompare(b.name_ar, "ar"));
 
+    const purchases = seesCost ? await prisma.purchases.findMany({
+      where: { purchase_date: { gte: monthStart } },
+      orderBy: { purchase_date: "desc" }, take: 100,
+      select: { id: true, purchase_date: true, invoice_number: true, quantity: true, total_price: true, medicines: { select: { name_ar: true } }, suppliers: { select: { name: true } } },
+    }) : null;
+
     return NextResponse.json({
+      purchases,
       summary: {
         activeMedicines: medicines.length,
         stockUnits: stock._sum.quantity ?? 0,
@@ -50,8 +61,8 @@ export async function GET() {
         expiredBatchCount: expiredCount,
         lowStockCount: lowStock.length,
         lowStockThreshold: LOW_STOCK_THRESHOLD,
-        monthlyPurchaseCount: monthlyPurchases._count._all,
-        monthlyPurchaseTotal: monthlyPurchases._sum.total_price?.toString() ?? "0",
+        monthlyPurchaseCount: seesCost ? monthlyPurchases._count._all : null,
+        monthlyPurchaseTotal: seesCost ? monthlyPurchases._sum.total_price?.toString() ?? "0" : null,
         pendingOrders,
         receivedOrders
       },
